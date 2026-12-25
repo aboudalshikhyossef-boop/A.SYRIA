@@ -274,7 +274,10 @@ fun HtmlPreviewScreen(
     }
 
     LaunchedEffect(isDataLoaded, onboardingCompleted, pendingSplashEnter, pageLoaded) {
-        if (pendingSplashEnter && isDataLoaded) {
+        // Keep a queued splash tap until both persisted routing state and the
+        // WebView document are ready. Clearing it before pageLoaded becomes true
+        // loses the tap and leaves a first-run user stranded on the splash screen.
+        if (pendingSplashEnter && isDataLoaded && pageLoaded) {
             pendingSplashEnter = false
             when (resolveSplashEntryDestination(isDataLoaded, onboardingCompleted)) {
                 HtmlStartupDestination.DASHBOARD -> {
@@ -284,9 +287,7 @@ fun HtmlPreviewScreen(
                     }
                 }
                 HtmlStartupDestination.INTRO -> {
-                    if (pageLoaded) {
-                        webView.evaluateJavascript("go('intro')", null)
-                    }
+                    webView.evaluateJavascript("go('intro')", null)
                 }
                 else -> Unit
             }
