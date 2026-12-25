@@ -565,7 +565,7 @@ window.__showHomeToast=function(m){toast(m)};
 function hasPinBridge(){return window.AsyriaBridge&&typeof window.AsyriaBridge.onPinKey==="function"}
 window.__setPinUi=function(n,msg,title,percent){if(typeof title==="string"&&title.length){const h=document.querySelector("#pin h2");if(h)h.textContent=title}const p=typeof percent==="number"?percent:Math.max(0,Math.min(6,n))/6*100;$("fill").style.height=p+"%";$("count").textContent=msg||""};
 window.__triggerUnlockFlood=function(){if(!$("pin").classList.contains("on"))return;const f=$("flood");f.classList.remove("run");void f.offsetWidth;f.classList.add("run");setTimeout(()=>{if(window.AsyriaBridge&&typeof window.AsyriaBridge.onUnlockAnimationDone==="function"){window.AsyriaBridge.onUnlockAnimationDone()}},1150)};
-function onSplashEnter(){if(hasBridge()){window.AsyriaBridge.onEnterFromSplash()}else{go('intro')}}
+function onSplashEnter(){window.__asyriaDiag=(window.__asyriaDiag||[]).concat(['splash-handler']);if(hasBridge()){window.AsyriaBridge.onEnterFromSplash()}else{go('intro')}}
 function onIntroSkip(){if(hasBridge()&&typeof window.AsyriaBridge.onOnboardingDone==="function"){window.AsyriaBridge.onOnboardingDone()}else{go('pin')}}
 function onIntroComplete(){if(hasBridge()&&typeof window.AsyriaBridge.onOnboardingDone==="function"){window.AsyriaBridge.onOnboardingDone()}else{go('pin')}}
 showOb(0);pick(0);

@@ -138,7 +138,11 @@ class AyriaDesignPreviewScreenshotTest {
                 "document.querySelector('#intro.on') !== null, " +
                 "document.getElementById('obTitle')?.textContent ?? ''].join(' | ')"
         )
-        return "readyState/onSplashEnter/go/bridge/introOn/obTitle = $state"
+        val trace = evaluateJavaScript(
+            webView,
+            "(window.__asyriaDiag || ['<no-diag-trace>']).join(' ;; ')"
+        )
+        return "readyState/onSplashEnter/go/bridge/introOn/obTitle = $state | diagTrace = $trace"
     }
 
     private fun waitForJavaScriptCondition(

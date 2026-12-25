@@ -194,6 +194,11 @@ fun HtmlPreviewScreen(
                 StartupJsBridge(
                     onEnter = {
                         post {
+                            evaluateJavascript(
+                                "window.__asyriaDiag=(window.__asyriaDiag||[]).concat(" +
+                                    "['native-post loaded=$currentIsDataLoaded pageLoaded=$pageLoaded']);true;",
+                                null
+                            )
                             when (resolveSplashEntryDestination(currentIsDataLoaded, currentOnboardingCompleted)) {
                                 null -> pendingSplashEnter = true
                                 HtmlStartupDestination.DASHBOARD -> {
@@ -288,6 +293,11 @@ fun HtmlPreviewScreen(
         // Keep a queued splash tap until both persisted routing state and the
         // WebView document are ready. Clearing it before pageLoaded becomes true
         // loses the tap and leaves a first-run user stranded on the splash screen.
+        webView.evaluateJavascript(
+            "window.__asyriaDiag=(window.__asyriaDiag||[]).concat(" +
+                "['effect pending=$pendingSplashEnter loaded=$isDataLoaded pageLoaded=$pageLoaded']);true;",
+            null
+        )
         if (pendingSplashEnter && isDataLoaded && pageLoaded) {
             when (resolveSplashEntryDestination(isDataLoaded, onboardingCompleted)) {
                 HtmlStartupDestination.DASHBOARD -> {
@@ -305,6 +315,10 @@ fun HtmlPreviewScreen(
                     webView.evaluateJavascript(
                         "typeof go === 'function' ? (go('intro'), document.querySelector('#intro.on') !== null ? 'ok' : 'pending') : 'pending'"
                     ) { result ->
+                        webView.evaluateJavascript(
+                            "window.__asyriaDiag=(window.__asyriaDiag||[]).concat(['effect-go result=$result']);true;",
+                            null
+                        )
                         if (result == "\"ok\"") {
                             pendingSplashEnter = false
                         }
