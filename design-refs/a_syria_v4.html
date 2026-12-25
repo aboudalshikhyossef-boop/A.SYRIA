@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A.SYRIA: هوية زجاج الشام</title>
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;500;700&family=Reem+Kufi:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#d6ebff;--soft:#9fb8e3;--t1:#eefaff;--t2:#74d6f2;--bg:#070d2b;--a:#2f6bff;--b:#35e0d0;--c:#7a3df0}
+.amber{--bg:#1a0d08;--a:#e8892b;--b:#ffd58a;--c:#a8324a;--ink:#ffe7c6;--soft:#d9bb98;--t1:#fff3dc;--t2:#f2b35e}
+*{box-sizing:border-box;margin:0;font-family:Alexandria,sans-serif}
+body{background:#03050f;color:var(--ink);min-height:100vh;display:grid;place-content:center;justify-items:center;gap:12px;padding:10px}
+button{border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--b);outline-offset:2px}
+.tools{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;font-size:12px}
+.tools button{padding:6px 12px;border-radius:20px;background:#ffffff14}
+#phone{isolation:isolate;width:min(390px,96vw);height:min(800px,calc(100dvh - 70px));min-height:660px;position:relative;overflow:hidden;border-radius:46px;background:var(--bg);border:1px solid #ffffff30}
+/* الخلفية: أمواج زجاج سائل وقطرات ماء */
+.back,.back svg{position:absolute;inset:0;width:100%;height:100%}
+.blob{position:absolute;border-radius:52% 48% 55% 45%/48% 52% 48% 52%;box-shadow:inset 16px 16px 40px #ffffff45,inset -20px -24px 50px #0004;filter:blur(3px)}
+.b1{width:250px;height:280px;top:-60px;right:-70px;background:var(--a)}
+.b2{width:210px;height:230px;top:330px;left:-90px;background:var(--c);rotate:40deg}
+.b3{width:150px;height:150px;bottom:40px;right:-30px;background:var(--b);opacity:.75}
+.glass{--mx:-300px;--my:-300px;background:radial-gradient(150px at var(--mx) var(--my),#ffffff38,transparent 70%),linear-gradient(165deg,#ffffff24,#ffffff08 45%,#ffffff14);backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);box-shadow:inset 1px 1px 2px #ffffff55,inset -1px -1px 2px #ffffff25,inset 0 -24px 34px -26px var(--b),0 20px 40px -24px #000b}
+.s{display:none;position:absolute;inset:0;padding:34px 22px 22px;flex-direction:column;align-items:center;text-align:center}
+.s.on{display:flex}
+h1,h2,h3{font-family:'Reem Kufi',sans-serif}
+h1,h2,h3,#name{background:linear-gradient(100deg,var(--t1) 20%,var(--t2) 80%);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1.6}
+p{color:var(--soft);font-size:13px;font-weight:300;line-height:1.8}
+.arch{border-radius:999px 999px 44px 44px}
+.drop{border-radius:50% 36% 50% 50%}
+.ic{width:34px;height:34px;fill:none;stroke:var(--ink);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.t{fill:var(--b);opacity:.45;stroke:none}
+.go{width:100%;padding:16px;border-radius:32px;font-weight:700;margin-top:auto}
+.hero{width:210px;height:270px;display:grid;place-items:center;margin:50px 0 28px}
+.hero .ic{width:120px;height:120px;stroke-width:1.1}
+.s h1{font-size:40px;direction:ltr}
+.s h2{font-size:24px;margin-bottom:8px}
+.steps{display:flex;gap:6px;margin:22px}
+.steps i{width:8px;height:8px;border-radius:50% 2px 50% 50%;background:#ffffff45;transition:width .3s}
+.steps i.on{width:26px;background:var(--b)}
+/* القفل: وعاء يمتلئ بالماء */
+.vessel{width:104px;height:132px;position:relative;overflow:hidden;margin:6px 0 10px}
+.water{position:absolute;inset:auto -40% 0;height:0;transition:height .45s cubic-bezier(.3,1.5,.5,1)}
+.water::before,.water::after{content:"";position:absolute;inset:0;background:var(--b);opacity:.5;border-radius:42% 46% 0 0/14px 10px 0 0}
+.water::after{background:var(--a);top:7px;border-radius:50% 40% 0 0/10px 14px 0 0}
+.pad{display:grid;grid-template-columns:repeat(3,76px);gap:10px 18px;direction:ltr;margin-top:auto}
+.pad button{height:68px;display:grid;place-items:center;font-size:24px;border-radius:38px 38px 30px 30px}
+.pad button:active{transform:scale(.92);background:var(--a)}
+/* الرئيسية */
+#home{padding:30px 18px 0;text-align:right;align-items:stretch}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.top h2{margin:0}
+.lockb{width:48px;height:48px;display:grid;place-items:center}
+#view{flex:1;overflow:auto;padding-bottom:180px;scrollbar-width:none}
+.gauge{height:250px;position:relative;overflow:hidden;text-align:center;padding-top:42px;border-radius:999px 999px 48px 48px/150px 150px 48px 48px}
+.gauge>*:not(.water){position:relative}
+.gauge .water{height:38%;transition-duration:1.2s}
+.gauge h3{font-size:25px;margin:8px 0 2px}
+.scan{padding:9px 24px;border-radius:30px;margin-top:24px;font-size:13px;font-weight:500}
+.niches{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px;align-items:end;text-align:center}
+.niches button{height:132px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-size:12px;font-weight:500;border-radius:40px}
+.well{width:58px;height:58px;display:grid;place-items:center;flex:none;border-radius:22px;background:linear-gradient(150deg,#ffffff26,#ffffff08);box-shadow:inset 1px 1px 2px #fff5,0 8px 16px -10px #000}
+.row{display:flex;align-items:center;gap:14px;width:100%;text-align:right;margin-bottom:12px;padding:12px;border-radius:32px}
+.row b{display:block;font-size:14px;font-weight:500}
+.row small{color:var(--soft);font-size:11px}
+/* القائمة: عجلة الأسطرلاب مع عدسة مائية */
+#dial{position:absolute;left:0;right:0;bottom:0;height:170px;touch-action:none}
+.disc{position:absolute;width:440px;height:440px;border-radius:50%;left:calc(50% - 220px);top:4px}
+#dial button{position:absolute;width:58px;height:58px;left:calc(50% - 29px);top:195px;display:grid;place-items:center;border-radius:50%;transition:transform .55s cubic-bezier(.3,1.25,.4,1),opacity .3s}
+#dial button:not(.sel){background:#ffffff14;box-shadow:inset 1px 1px 2px #fff4}
+.lens{position:absolute;width:82px;height:82px;left:calc(50% - 41px);top:13px;border-radius:50%;pointer-events:none;background:radial-gradient(circle at 32% 24%,#fff9 0 5%,transparent 22%),radial-gradient(circle,transparent 52%,var(--b));box-shadow:inset -3px -5px 12px #fff5,0 10px 24px #0008}
+#name{position:absolute;width:100%;text-align:center;top:104px;font-weight:700;font-size:14px;pointer-events:none}
+#toast{position:absolute;top:30px;left:50%;translate:-50%;white-space:nowrap;padding:9px 18px;border-radius:30px;font-size:12px;z-index:9;visibility:hidden}
+.rip{position:absolute;width:14px;height:14px;margin:-7px;border-radius:50%;border:1px solid var(--t1);box-shadow:inset 0 0 6px var(--b);pointer-events:none;z-index:20;animation:rip .65s ease-out forwards}
+@keyframes rip{to{transform:scale(7);opacity:0}}
+#flood{position:absolute;left:-30%;right:-30%;top:100%;height:135%;border-radius:45% 55% 0 0/80px 55px 0 0;background:linear-gradient(var(--b),var(--a) 45%,var(--c));box-shadow:inset 0 3px 6px #fffa;pointer-events:none;z-index:8}
+#flood.run{animation:flood 1.15s ease-in-out}
+@keyframes flood{50%{top:-14%}100%{top:-160%}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="tools">
+<button onclick="phone.classList.toggle('amber')">تبديل اللون</button>
+<button onclick="go('splash')">البداية</button><button onclick="go('intro')">الترحيب</button><button onclick="go('pin')">القفل</button><button onclick="go('home')">الرئيسية</button>
+</div>
+
+<svg width="0" height="0" style="position:absolute">
+<symbol id="i-home" viewBox="0 0 32 32"><path class="t" d="M11 28V15c0-6 5-9 9-11 4 2 9 5 9 11v13z"/><path d="M4 28V15C4 9 10 6 14 4c4 2 10 5 10 11v13zM11 28v-7a3 3 0 0 1 6 0v7"/></symbol>
+<symbol id="i-book" viewBox="0 0 32 32"><path class="t" d="M17 27V13c2-5 7-7 12-6v17c-5-1-9 0-12 3z"/><path d="M16 27V13c-2-5-7-7-12-6v17c5-1 9 0 12 3 3-3 7-4 12-3V7c-5-1-10 1-12 6"/></symbol>
+<symbol id="i-shield" viewBox="0 0 32 32"><path class="t" d="M9 6h20v10c0 7-5 11-10 14-5-3-10-7-10-14z"/><path d="M4 4h22v11c0 7-6 11-11 14C10 26 4 22 4 15zM11 11h8v8h-8zM15 9.3 20.700 15 15 20.700 9.300 15z"/></symbol>
+<symbol id="i-chat" viewBox="0 0 32 32"><path class="t" d="M29 4v13a9 9 0 1 1-9-9c2 0 5-1 9-4z"/><path d="M3 29V17a10 10 0 1 1 10 10c-3 0-6 0-10 2zM8 17q2.500-3 5 0t5 0"/></symbol>
+<symbol id="i-learn" viewBox="0 0 32 32"><circle class="t" cx="20" cy="20" r="9"/><circle cx="15" cy="17" r="11"/><path d="M15 2v4M7 23l16-12M12 15l6 4"/></symbol>
+<symbol id="i-set" viewBox="0 0 32 32"><path class="t" d="M23 5v6h-6a6 6 0 0 1 6-6zM15 19v6H9a6 6 0 0 1 6-6z"/><path d="M4 11h13M27 11h1M4 23h5M19 23h9"/><circle cx="22" cy="11" r="5"/><circle cx="14" cy="23" r="5"/></symbol>
+<symbol id="i-touch" viewBox="0 0 32 32"><path d="M6 20v-5a10 10 0 0 1 20 0v3M11 26c1-3 0-8 0-11a5 5 0 0 1 10 0c0 5 0 9-2 13M16 15c0 6 0 9-2 13"/></symbol>
+<symbol id="i-del" viewBox="0 0 32 32"><path d="M4 16 12 7h16v18H12zM16 12l8 8M24 12l-8 8"/></symbol>
+</svg>
+
+<div id="phone">
+<div class="back">
+<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+<svg viewBox="0 0 390 800" preserveAspectRatio="xMidYMid slice">
+<defs>
+<linearGradient id="wave" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--b);stop-opacity:.5"/><stop offset=".55" style="stop-color:var(--a);stop-opacity:.15"/><stop offset="1" style="stop-color:var(--c);stop-opacity:.55"/></linearGradient>
+<radialGradient id="bead" cx=".38" cy=".32" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".8"/><stop offset=".2" style="stop-color:var(--b);stop-opacity:.3"/><stop offset=".75" style="stop-color:var(--a);stop-opacity:.18"/><stop offset="1" style="stop-color:var(--b);stop-opacity:.55"/></radialGradient>
+</defs>
+<g fill="url(#wave)">
+<path d="M-30 215C60 140 150 290 250 235S380 130 420 165V265C330 235 295 345 190 345S45 250-30 320Z"/>
+<path d="M-30 525C60 435 165 465 235 540S350 605 420 530V645C340 725 250 690 180 625S45 560-30 645Z" opacity=".8"/>
+</g>
+<g fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.5" stroke-linecap="round">
+<path d="M-30 215C60 140 150 290 250 235S380 130 420 165M-30 525C60 435 165 465 235 540S350 605 420 530"/>
+</g>
+<g fill="url(#bead)"><circle cx="58" cy="128" r="19"/><circle cx="86" cy="158" r="7"/><circle cx="345" cy="395" r="27"/><circle cx="42" cy="455" r="11"/><circle cx="312" cy="715" r="17"/></g>
+</svg>
+</div>
+
+<section class="s on" id="splash">
+<div class="hero glass arch"><svg class="ic"><use href="#i-shield"/></svg></div>
+<h1>A.SYRIA</h1>
+<h3>السيادة الرقمية</h3>
+<p>مساحتك الآمنة للحماية والذكاء والمعرفة</p>
+<button class="go glass" onclick="go('intro')">ادخل إلى التطبيق</button>
+</section>
+
+<section class="s" id="intro">
+<button onclick="go('pin')" style="align-self:flex-end;font-size:13px">تخطي</button>
+<div class="hero glass arch" id="obIcon"></div>
+<h2 id="obTitle"></h2><p id="obText" style="max-width:280px"></p>
+<div class="steps" id="steps"><i></i><i></i><i></i></div>
+<button class="go glass" id="obBtn" onclick="ob<2?showOb(ob+1):go('pin')"></button>
+</section>
+
+<section class="s" id="pin">
+<div class="vessel glass arch"><div class="water" id="fill"></div></div>
+<h2>أدخل رمز القفل</h2><p id="count" aria-live="polite"></p>
+<div class="pad" id="pad"></div>
+</section>
+
+<section class="s" id="home">
+<div class="top"><div><p id="hello"></p><h2 id="title">مساحتك الآمنة</h2></div>
+<button class="lockb glass drop" aria-label="قفل التطبيق" onclick="go('pin')"><svg class="ic"><use href="#i-shield"/></svg></button></div>
+<div id="view"></div>
+<nav id="dial"><div class="disc glass"></div><div class="lens"></div><div id="name"></div></nav>
+</section>
+<div id="flood"></div>
+<div id="toast" class="glass" role="status"></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id), phone=$('phone');
+const icon=n=>`<svg class="ic"><use href="#i-${n}"/></svg>`;
+let timer, code='', ob=0, sel=0, last=[];
+function toast(m){const t=$('toast');t.textContent=m;t.style.visibility='visible';clearTimeout(timer);timer=setTimeout(()=>t.style.visibility='hidden',2000)}
+function go(id){document.querySelectorAll('.s').forEach(s=>s.classList.toggle('on',s.id===id));if(id==='pin'){code='';water()}if(id==='intro')showOb(0);if(id==='home')pick(0)}
+
+const intro=[['shield','خصوصيتك أولاً','ملفاتك وصورك تبقى مشفرة ولا يفتحها أحد سواك.'],['chat','مساعد يرافقك','اسأل بالعربية واحصل على إجابة واضحة في أي وقت.'],['book','معرفة موثوقة','مقالات ومراجع مختارة بواجهة مريحة للعين.']];
+function showOb(i){ob=i;const [n,t,d]=intro[i];$('obIcon').innerHTML=icon(n);$('obTitle').textContent=t;$('obText').textContent=d;$('obBtn').textContent=i<2?'التالي':'ابدأ الآن';[...$('steps').children].forEach((e,k)=>e.className=k===i?'on':'')}
+
+/* فتح القفل: موجة ماء تغمر الشاشة ثم تنحسر عن الرئيسية */
+function unlock(){
+ if(!$('pin').classList.contains('on'))return;
+ const f=$('flood');f.classList.remove('run');void f.offsetWidth;f.classList.add('run');
+ setTimeout(()=>go('home'),560);
+}
+function water(){$('fill').style.height=code.length/6*100+'%';$('count').textContent=code.length?`${code.length} من 6`:'جرّب أي ستة أرقام'}
+function press(k){
+ if(k==='del')code=code.slice(0,-1);
+ else if(k==='touch')code='000000';
+ else if(code.length<6)code+=k;
+ else return;
+ water();
+ if(code.length===6)setTimeout(unlock,500);
+}
+['1','2','3','4','5','6','7','8','9','touch','0','del'].forEach(k=>{const b=document.createElement('button');b.className='glass';b.innerHTML=k.length>1?icon(k):k;b.setAttribute('aria-label',k==='del'?'حذف':k==='touch'?'البصمة':k);b.onclick=()=>press(k);$('pad').append(b)});
+
+const tabs=[
+ ['home','الرئيسية','مساحتك الآمنة'],
+ ['book','المكتبة','المكتبة',['المحفوظات','مقالات للقراءة لاحقاً'],['الموسوعة','مراجع مرتبة حسب الموضوع'],['جديد هذا الأسبوع','أحدث ما أضيف']],
+ ['shield','الأمان','مركز الأمان',['خزنة الملفات','صور ومستندات مشفرة'],['فحص الأجهزة','الأجهزة المرتبطة بحسابك'],['رمز القفل','تغيير الرمز والبصمة']],
+ ['chat','المساعد','المساعد',['سؤال جديد','ابدأ محادثة'],['شرح نص','الصق نصاً ليُبسّط لك'],['المحادثات','ما ناقشته سابقاً']],
+ ['learn','التعلم','التعلم',['أساسيات الحماية','ثمانية دروس قصيرة'],['كلمات المرور','كيف تختارها وتحفظها'],['رسائل الاحتيال','كيف تميزها']],
+ ['set','الإعدادات','الإعدادات',['المظهر','التبديل بين الكوبالت والعنبر'],['اللغة','العربية'],['الإشعارات','تنبيهات الأمان فقط']]];
+
+function render(){
+ const t=tabs[sel];$('hello').textContent=new Date().getHours()<12?'صباح الخير':'مساء الخير';$('title').textContent=t[2];$('name').textContent=t[1];
+ $('view').innerHTML=sel?t.slice(3).map(([a,b])=>`<button class="row glass" data-t="${a}"><span class="well">${icon(t[0])}</span><div><b>${a}</b><small>${b}</small></div></button>`).join('')
+ :`<div class="gauge glass"><div class="water" id="level"></div>${icon('shield')}<h3 id="state">بياناتك محمية</h3><p id="when">آخر فحص قبل دقيقتين</p><button class="scan glass" id="scan">افحص الآن</button></div>
+ <div class="niches">${[2,3,1].map(i=>`<button class="glass" data-i="${i}"><span class="well">${icon(tabs[i][0])}</span>${tabs[i][1]}</button>`).join('')}</div>`;
+}
+$('view').onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.i)return pick(+b.dataset.i);
+ if(b.id==='scan'){const w=$('level');w.style.height='0';$('state').textContent='جارٍ الفحص';
+  setTimeout(()=>{w.style.height='100%'},400);
+  setTimeout(()=>{w.style.height='38%';$('state').textContent='لا توجد تهديدات';$('when').textContent='آخر فحص الآن'},1800);return}
+ if(b.dataset.t==='المظهر')return phone.classList.toggle('amber');
+ toast('فتح: '+b.dataset.t);
+};
+
+const items=tabs.map((t,i)=>{const b=document.createElement('button');b.innerHTML=icon(t[0]);b.setAttribute('aria-label',t[1]);b.onclick=()=>pick(i);$('dial').append(b);return b});
+function place(){const n=items.length;items.forEach((b,i)=>{
+ let o=(i-sel+n)%n;if(o>n/2)o-=n;
+ const a=-o*32, jump=last[i]!==undefined&&Math.abs(o-last[i])>2;last[i]=o;
+ b.style.transition=jump?'none':'';b.classList.toggle('sel',!o);
+ b.style.transform=`rotate(${a}deg) translateY(-168px) rotate(${-a}deg) scale(${o?0.85:1.2})`;
+ b.style.opacity=Math.abs(o)>2?0:o?0.75:1;b.style.pointerEvents=Math.abs(o)>2?'none':'';
+})}
+function pick(i){sel=(i+items.length)%items.length;place();render()}
+let x=null;
+$('dial').onpointerdown=e=>x=e.clientX;
+$('dial').onpointerup=e=>{if(x!==null&&Math.abs(e.clientX-x)>35)pick(sel+(e.clientX>x?1:-1));x=null};
+/* انعكاس ضوء يتبع الإصبع، وتموّج ماء واهتزاز خفيف عند اللمس */
+let lit;
+function unlight(){if(lit){lit.style.removeProperty('--mx');lit.style.removeProperty('--my');lit=null}}
+function light(e){
+ const g=e.target.closest('.glass');if(g!==lit)unlight();if(!g)return;
+ const r=g.getBoundingClientRect();lit=g;
+ g.style.setProperty('--mx',e.clientX-r.left+'px');g.style.setProperty('--my',e.clientY-r.top+'px');
+}
+phone.addEventListener('pointermove',light);
+phone.addEventListener('pointerdown',e=>{
+ light(e);
+ const r=phone.getBoundingClientRect(),d=document.createElement('i');d.className='rip';
+ d.style.left=e.clientX-r.left+'px';d.style.top=e.clientY-r.top+'px';phone.append(d);setTimeout(()=>d.remove(),700);
+ if(e.target.closest('button'))navigator.vibrate?.(8);
+});
+['pointerup','pointercancel','pointerleave'].forEach(n=>phone.addEventListener(n,unlight));
+showOb(0);pick(0);
+</script>
+</body>
+</html>

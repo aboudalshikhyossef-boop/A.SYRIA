@@ -16,81 +16,53 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.FragmentActivity
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.Canvas
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
-import com.example.ui.design.AyriaDesignTokens
-import com.example.ui.design.AyriaFadeThrough
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import com.example.adaptive.LocalAdaptiveConfig
+import com.example.adaptive.ProvideWindowAdaptiveLayout
+import com.example.prayer.PrayerAlarmScheduler
 import com.example.ui.design.ayriaForwardEnterTransition
 import com.example.ui.design.ayriaForwardExitTransition
 import com.example.ui.design.ayriaPopEnterTransition
 import com.example.ui.design.ayriaPopExitTransition
-import kotlin.math.roundToInt
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.work.*
-import com.example.worker.NotificationWorker
-import com.example.prayer.PrayerAlarmScheduler
-import java.util.concurrent.TimeUnit
-import com.example.adaptive.LocalAdaptiveConfig
-import com.example.adaptive.AdaptiveContentFrame
-import com.example.adaptive.LocalWindowAdaptiveInfo
-import com.example.adaptive.ProvideWindowAdaptiveLayout
-import com.example.ui.screens.*
-import com.example.ui.brand.AyriaPanoramaBackdrop
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
+import com.example.ui.screens.AppPinSettingsScreen
+import com.example.ui.screens.HtmlAboutScreen
+import com.example.ui.screens.HtmlAcademyScreen
+import com.example.ui.screens.HtmlChecklistScreen
+import com.example.ui.screens.HtmlFeedbackScreen
+import com.example.ui.screens.HtmlGeminiChatScreen
+import com.example.ui.screens.HtmlGlossaryScreen
+import com.example.ui.screens.HtmlHomeScreen
+import com.example.ui.screens.HtmlLibraryScreen
+import com.example.ui.screens.HtmlLinkScannerScreen
+import com.example.ui.screens.HtmlPinLockScreen
+import com.example.ui.screens.HtmlPreviewScreen
+import com.example.ui.screens.HtmlResourcesScreen
+import com.example.ui.screens.HtmlSecureVaultScreen
+import com.example.ui.screens.HtmlSettingsScreen
 import com.example.ui.theme.MyApplicationTheme
-import com.example.ui.theme.CyberCyan
-import com.example.ui.theme.AmberZen
-import com.example.ui.theme.VoidBlack
 import com.example.ui.viewmodel.DashboardViewModel
 import com.example.ui.viewmodel.GeminiChatViewModel
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.lifecycleScope
+import com.example.worker.NotificationWorker
 import kotlinx.coroutines.launch
+import java.util.concurrent.TimeUnit
 
 class MainActivity : FragmentActivity() {
 
@@ -99,6 +71,7 @@ class MainActivity : FragmentActivity() {
     private var hasRequestedStartupAuthentication = false
     private var hasRequestedPermissions = false
     private var hasScheduledBackgroundWork = false
+    private var showingHtmlStartup = true
 
     companion object {
         @Volatile
@@ -106,8 +79,8 @@ class MainActivity : FragmentActivity() {
     }
 
     /** Keep the status bar transparent and let the app occupy the full display.
-     * Android's transient gesture reveal remains available when the user swipes
-     * from the bottom edge, but the navigation strip does not occupy app space.
+     * During HTML #splash/#intro screens, keep system bars visible so WebView safe-area
+     * insets match the real status and navigation bars.
      */
     private fun applySystemBarAppearance() {
         window.statusBarColor = android.graphics.Color.TRANSPARENT
@@ -117,8 +90,12 @@ class MainActivity : FragmentActivity() {
         WindowInsetsControllerCompat(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsetsCompat.Type.navigationBars())
+            if (showingHtmlStartup) {
+                show(WindowInsetsCompat.Type.systemBars())
+            } else {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.navigationBars())
+            }
         }
     }
 
@@ -274,7 +251,6 @@ class MainActivity : FragmentActivity() {
 
             val uiConfig             by vm.uiConfig.collectAsState()
             val isAr                 by vm.isArabic.collectAsState()
-            val calibrationCompleted by vm.calibrationCompleted.collectAsState()
             val onboardingCompleted  by vm.onboardingCompleted.collectAsState()
             val isDataLoaded         by vm.isDataLoaded.collectAsState()
             val appPinSettingsLoaded by vm.isAppPinSettingsLoaded.collectAsState()
@@ -283,7 +259,7 @@ class MainActivity : FragmentActivity() {
             val appPinFailedAttempts by vm.appPinFailedAttempts.collectAsState()
             val appPinLockoutUntil   by vm.appPinLockoutUntilMillis.collectAsState()
             var appPinRecoveryMode by remember { mutableStateOf(false) }
-            val customApiKey         by vm.customApiKey.collectAsState()
+            var keepPinOverlayForFlood by remember { mutableStateOf(false) }
             var startupGateUnlocked by remember { mutableStateOf(false) }
             var startupGateMessage by remember { mutableStateOf<String?>(null) }
 
@@ -431,14 +407,28 @@ class MainActivity : FragmentActivity() {
                         onDispose { lifecycle.removeObserver(observer) }
                     }
 
-                    // Wait for DataStore to load before computing startDestination
-                    // This prevents the onboarding from showing every time
-                    val startDestination = remember(isDataLoaded, onboardingCompleted, calibrationCompleted) {
-                        if (!isDataLoaded) "splash" // Stay on splash while loading
-                        else when {
-                            !onboardingCompleted  -> "onboarding"
-                            !calibrationCompleted -> "calibration"
-                            else                  -> "dashboard"
+                    val isPinOverlayVisible = isDataLoaded &&
+                        appPinSettingsLoaded &&
+                        appPinEnabled &&
+                        (!appPinUnlocked || keepPinOverlayForFlood)
+
+                    val currentBackStackEntry by navController.currentBackStackEntryAsState()
+                    val currentRoute = currentBackStackEntry?.destination?.route
+                    LaunchedEffect(currentRoute, isPinOverlayVisible) {
+                        val isHtmlStartup = isPinOverlayVisible ||
+                            currentRoute == null ||
+                            currentRoute == "splash" ||
+                            currentRoute == "onboarding" ||
+                            currentRoute == "dashboard" ||
+                            currentRoute == "about" ||
+                            currentRoute == "glossary" ||
+                            currentRoute == "checklist" ||
+                            currentRoute == "link_scanner" ||
+                            currentRoute == "adaptive_feedback" ||
+                            currentRoute == "app_lock"
+                        if (showingHtmlStartup != isHtmlStartup) {
+                            showingHtmlStartup = isHtmlStartup
+                            applySystemBarAppearance()
                         }
                     }
 
@@ -455,32 +445,31 @@ class MainActivity : FragmentActivity() {
                             popExitTransition = { ayriaPopExitTransition(routeLayoutDirection) }
                         ) {
                             composable("splash") {
-                                var splashFinished by remember { mutableStateOf(false) }
-
-                                LaunchedEffect(splashFinished, startDestination) {
-                                    if (splashFinished && startDestination != "splash") {
-                                        android.util.Log.i("A.SYRIA.Startup", "Splash completed; navigating to $startDestination")
-                                        navController.navigate(startDestination) {
+                                HtmlPreviewScreen(
+                                    startOnIntro = false,
+                                    isDataLoaded = isDataLoaded,
+                                    onboardingCompleted = onboardingCompleted,
+                                    onOnboardingCompleted = { vm.completeOnboarding() },
+                                    onEnterDashboard = {
+                                        android.util.Log.i("A.SYRIA.Startup", "HTML startup completed; navigating to dashboard")
+                                        navController.navigate("dashboard") {
                                             popUpTo("splash") { inclusive = true }
                                         }
                                     }
-                                }
-
-                                SplashScreen(isArabic = isAr) {
-                                    splashFinished = true
-                                }
+                                )
                             }
                             composable("onboarding") {
-                                OnboardingScreen(isArabic = isAr) { profile ->
-                                    vm.completeOnboarding()
-                                    if (profile != null) vm.saveUserProfile(profile.gender, profile.birthYear)
-                                    navController.navigate("calibration") { popUpTo("onboarding") { inclusive = true } }
-                                }
-                            }
-                            composable("calibration") {
-                                CalibrationScreen(viewModel = vm) {
-                                    navController.navigate("dashboard") { popUpTo("calibration") { inclusive = true } }
-                                }
+                                HtmlPreviewScreen(
+                                    startOnIntro = true,
+                                    isDataLoaded = isDataLoaded,
+                                    onboardingCompleted = false,
+                                    onOnboardingCompleted = { vm.completeOnboarding() },
+                                    onEnterDashboard = {
+                                        navController.navigate("dashboard") {
+                                            popUpTo("onboarding") { inclusive = true }
+                                        }
+                                    }
+                                )
                             }
                             composable("dashboard") {
                                 val isArLocal by vm.isArabic.collectAsState()
@@ -538,213 +527,158 @@ class MainActivity : FragmentActivity() {
                                 }
                                 val isAcademyOpen   by vm.isAcademyOpen.collectAsState()
                                 val isResourcesOpen by vm.isResourcesOpen.collectAsState()
+                                val isVaultViewOpen by vm.isVaultViewOpen.collectAsState()
 
                                 LaunchedEffect(isAcademyOpen)   { if (isAcademyOpen)   { activeTab = "academy";   vm.setAcademyOpen(false) } }
                                 LaunchedEffect(isResourcesOpen) { if (isResourcesOpen) { activeTab = "resources"; vm.setResourcesOpen(false) } }
 
-                                // Only redirect to settings if API key is KNOWN to be blank (after data loaded)
-                                LaunchedEffect(isDataLoaded, customApiKey) {
-                                    if (isDataLoaded && customApiKey.isBlank()) {
-                                        activeTab = "settings"; vm.setSettingsOpen(true)
-                                    }
-                                }
-                                LaunchedEffect(customApiKey, calibrationCompleted) {
-                                    if (customApiKey.isNotBlank() && !calibrationCompleted) {
-                                        navController.navigate("calibration") { popUpTo("dashboard") { inclusive = false } }
+                                LaunchedEffect(activeTab, isVaultViewOpen, isPinOverlayVisible) {
+                                    val shouldShowBars = isPinOverlayVisible || (activeTab == "home" && !isVaultViewOpen)
+                                    if (showingHtmlStartup != shouldShowBars) {
+                                        showingHtmlStartup = shouldShowBars
+                                        applySystemBarAppearance()
                                     }
                                 }
 
-                                // Auto-hide nav bar on scroll
-                                var navBarVisible by remember { mutableStateOf(true) }
-                                val nestedScrollConnection = remember {
-                                    object : NestedScrollConnection {
-                                        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                                            navBarVisible = available.y > 0 || available.y == 0f
-                                            return Offset.Zero
-                                        }
-                                    }
+                                BackHandler(enabled = isVaultViewOpen) {
+                                    vm.setVaultViewOpen(false)
                                 }
 
-                                val windowInfo = LocalWindowAdaptiveInfo.current
-                                val panoramaRoll by vm.roll.collectAsState()
-                                val panoramaPitch by vm.pitch.collectAsState()
-                                val panoramaPage = when (activeTab) {
-                                    "academy" -> 1
-                                    "chat" -> 2
-                                    "library" -> 3
-                                    "settings" -> 4
-                                    else -> 0
-                                }
-                                CompositionLocalProvider(LocalLayoutDirection provides if (isArLocal) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                                    Box(Modifier.fillMaxSize()) {
-                                        AyriaPanoramaBackdrop(
-                                            pageIndex = panoramaPage,
-                                            roll = panoramaRoll,
-                                            pitch = panoramaPitch,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    Scaffold(
-                                        modifier = Modifier.fillMaxSize().nestedScroll(nestedScrollConnection),
-                                        containerColor = Color.Transparent,
-                                        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                                    ) { innerPadding ->
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .padding(innerPadding)
-                                                .consumeWindowInsets(innerPadding)
-                                                .padding(bottom = 0.dp)
-                                        ) {
-                                            if (windowInfo.usesNavigationRail) {
-                                                AppNavigationRail(isArabic = isArLocal, activeTab = activeTab) { tab ->
+                                if (activeTab == "home") {
+                                    if (!appPinEnabled || appPinUnlocked) {
+                                        val prayerVm: com.example.ui.viewmodel.PrayerViewModel = viewModel()
+                                        Box(Modifier.fillMaxSize()) {
+                                            HtmlHomeScreen(
+                                                viewModel = vm,
+                                                prayerViewModel = prayerVm,
+                                                onOpenTab = { tab ->
                                                     activeTab = tab
                                                     vm.setSettingsOpen(tab == "settings")
-                                                }
-                                            }
-
-                                            Box(
-                                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                                                contentAlignment = Alignment.TopCenter
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .widthIn(max = windowInfo.maxContentWidth)
-                                                        .fillMaxSize()
-                                                ) {
-                                                    AyriaFadeThrough(
-                                                        targetState = activeTab,
-                                                        modifier = Modifier.fillMaxSize(),
-                                                        contentAlignment = Alignment.TopStart
-                                                    ) { targetTab ->
-                                                        when (targetTab) {
-                                                        "home"      -> {
-                                                            if (!appPinEnabled || appPinUnlocked) {
-                                                                val prayerVm: com.example.ui.viewmodel.PrayerViewModel = viewModel()
-                                                                DashboardScreen(vm, prayerVm, { navController.navigate("link_scanner") }, { t, s, ok -> triggerBiometricAuth(t, s, ok) })
+                                                },
+                                                onOpenRoute = { route ->
+                                                    navController.navigate(route) { launchSingleTop = true }
+                                                },
+                                                onOpenVault = {
+                                                    if (vm.isVaultAuthenticated.value) {
+                                                        vm.setVaultViewOpen(true)
+                                                    } else {
+                                                        triggerBiometricAuth(
+                                                            if (isArLocal) "فتح خزنة الملفات" else "Unlock Secure Vault",
+                                                            if (isArLocal) "أكد هويتك للوصول إلى ملفاتك المشفرة" else "Verify identity to access encrypted files",
+                                                            {
+                                                                vm.setVaultAuthenticated(true)
+                                                                vm.setVaultViewOpen(true)
                                                             }
-                                                        }
-                                                        "academy"   -> AcademyScreen(vm, onNavigateToGlossary = { navController.navigate("glossary") }, onNavigateToChecklist = { navController.navigate("checklist") })
-                                                        "resources" -> ResourcesScreen(vm) { activeTab = "home" }
-                                                        "library"   -> {
-                                                            val prayerVm: com.example.ui.viewmodel.PrayerViewModel = viewModel()
-                                                            LibraryScreen(vm, prayerVm) {
-                                                                activeTab = "home"
-                                                                vm.setSettingsOpen(false)
-                                                            }
-                                                        }
-                                                        "chat"      -> {
-                                                            val chatVm: GeminiChatViewModel = viewModel()
-                                                            GeminiChatScreen(chatVm, uiConfig, isArLocal)
-                                                        }
-                                                        "settings"  -> SettingsScreen(
-                                                            viewModel = vm,
-                                                            onClose = { activeTab = "home"; vm.setSettingsOpen(false) },
-                                                            onOpenAbout = { navController.navigate("about") },
-                                                            onOpenCustomize = { navController.navigate("adaptive_feedback") },
-                                                            onOpenAppLock = { navController.navigate("app_lock") }
                                                         )
-                                                        }
                                                     }
+                                                },
+                                                onLockApp = {
+                                                    vm.lockAppSession()
                                                 }
+                                            )
+                                            if (isVaultViewOpen) {
+                                                HtmlSecureVaultScreen(
+                                                    viewModel = vm,
+                                                    isArabic = isArLocal,
+                                                    onClose = { vm.setVaultViewOpen(false) }
+                                                )
                                             }
                                         }
                                     }
-                                    if (!windowInfo.usesNavigationRail) {
-                                        AnimatedVisibility(
-                                            visible = navBarVisible,
-                                            modifier = Modifier
-                                                .align(Alignment.BottomCenter)
-                                                .fillMaxWidth()
-                                                .navigationBarsPadding()
-                                                .padding(horizontal = 16.dp)
-                                                .padding(bottom = 16.dp),
-                                            enter = slideInVertically { it } + fadeIn(),
-                                            exit = slideOutVertically { it } + fadeOut()
-                                        ) {
-                                            AppBottomNavBar(
-                                                isArabic = isArLocal,
-                                                activeTab = activeTab,
-                                                onTabSelected = { tab ->
-                                                    if (activeTab != tab) {
-                                                        activeTab = tab
-                                                        vm.setSettingsOpen(tab == "settings")
-                                                    }
-                                                },
-                                                onOpenScanner = {
-                                                    navController.navigate("link_scanner") { launchSingleTop = true }
-                                                },
-                                                modifier = Modifier.fillMaxWidth()
+                                } else {
+                                    when (activeTab) {
+                                        "academy" -> HtmlAcademyScreen(
+                                            viewModel = vm,
+                                            onBack = { activeTab = "home"; vm.setSettingsOpen(false) },
+                                            onNavigateToGlossary = { navController.navigate("glossary") { launchSingleTop = true } },
+                                            onNavigateToChecklist = { navController.navigate("checklist") { launchSingleTop = true } }
+                                        )
+                                        "resources" -> HtmlResourcesScreen(
+                                            viewModel = vm,
+                                            onClose = { activeTab = "home"; vm.setSettingsOpen(false) }
+                                        )
+                                        "library" -> {
+                                            val prayerVm: com.example.ui.viewmodel.PrayerViewModel = viewModel()
+                                            HtmlLibraryScreen(
+                                                viewModel = vm,
+                                                prayerViewModel = prayerVm,
+                                                onBack = {
+                                                    activeTab = "home"
+                                                    vm.setSettingsOpen(false)
+                                                }
                                             )
                                         }
-                                    }
+                                        "chat" -> {
+                                            val chatVm: GeminiChatViewModel = viewModel()
+                                            HtmlGeminiChatScreen(
+                                                viewModel = chatVm,
+                                                uiConfig = uiConfig,
+                                                isArabic = isArLocal,
+                                                onBack = { activeTab = "home"; vm.setSettingsOpen(false) }
+                                            )
+                                        }
+                                        "settings" -> HtmlSettingsScreen(
+                                            viewModel = vm,
+                                            onClose = { activeTab = "home"; vm.setSettingsOpen(false) },
+                                            onOpenAbout = { navController.navigate("about") { launchSingleTop = true } },
+                                            onOpenCustomize = { navController.navigate("adaptive_feedback") { launchSingleTop = true } },
+                                            onOpenAppLock = { navController.navigate("app_lock") { launchSingleTop = true } }
+                                        )
                                     }
                                 }
                             }
                             composable("link_scanner") {
-                                Box(Modifier.fillMaxSize()) {
-                                    AyriaPanoramaBackdrop(pageIndex = 0)
-                                    AdaptiveContentFrame {
-                                        LinkScannerScreen(vm) { navController.popBackStack() }
-                                    }
-                                }
+                                HtmlLinkScannerScreen(
+                                    viewModel = vm,
+                                    onBack = { navController.popBackStack() }
+                                )
                             }
                             composable("about") {
-                                Box(Modifier.fillMaxSize()) {
-                                    AyriaPanoramaBackdrop(pageIndex = 4)
-                                    AdaptiveContentFrame {
-                                        AboutScreen { navController.popBackStack() }
-                                    }
-                                }
+                                HtmlAboutScreen(
+                                    isArabic = isAr,
+                                    onBack = { navController.popBackStack() }
+                                )
                             }
                             composable("glossary") {
-                                Box(Modifier.fillMaxSize()) {
-                                    AyriaPanoramaBackdrop(pageIndex = 1)
-                                    AdaptiveContentFrame {
-                                        CyberGlossaryScreen(vm) { navController.popBackStack() }
-                                    }
-                                }
+                                HtmlGlossaryScreen(
+                                    viewModel = vm,
+                                    onBack = { navController.popBackStack() }
+                                )
                             }
                             composable("checklist") {
-                                Box(Modifier.fillMaxSize()) {
-                                    AyriaPanoramaBackdrop(pageIndex = 1)
-                                    AdaptiveContentFrame {
-                                        SecurityChecklistScreen(vm) { navController.popBackStack() }
-                                    }
-                                }
+                                HtmlChecklistScreen(
+                                    viewModel = vm,
+                                    onBack = { navController.popBackStack() }
+                                )
                             }
                             composable("adaptive_feedback") {
                                 val isArLocal by vm.isArabic.collectAsState()
-                                Box(Modifier.fillMaxSize()) {
-                                    AyriaPanoramaBackdrop(pageIndex = 4)
-                                    AdaptiveContentFrame {
-                                        FeedbackScreen(vm, isArLocal) { navController.popBackStack() }
-                                    }
-                                }
+                                HtmlFeedbackScreen(
+                                    viewModel = vm,
+                                    isArabic = isArLocal,
+                                    onBack = { navController.popBackStack() }
+                                )
                             }
                             composable("app_lock") {
-                                Box(Modifier.fillMaxSize()) {
-                                    AyriaPanoramaBackdrop(pageIndex = 4)
-                                    AdaptiveContentFrame {
-                                        AppPinSettingsScreen(viewModel = vm) { navController.popBackStack() }
-                                    }
-                                }
+                                AppPinSettingsScreen(
+                                    viewModel = vm,
+                                    onBack = { navController.popBackStack() }
+                                )
                             }
                         }
 
 
-                        if (
-                            isDataLoaded &&
-                            appPinSettingsLoaded &&
-                            appPinEnabled &&
-                            !appPinUnlocked
-                        ) {
-                            AppPinLockScreen(
+                        if (isPinOverlayVisible) {
+                            HtmlPinLockScreen(
                                 isArabic = isAr,
                                 failedAttempts = appPinFailedAttempts,
                                 lockoutUntilMillis = appPinLockoutUntil,
                                 recoveryMode = appPinRecoveryMode,
                                 onVerify = { pin, result ->
-                                    vm.verifyAppPin(pin, result)
+                                    vm.verifyAppPin(pin) { verified ->
+                                        if (verified) keepPinOverlayForFlood = true
+                                        result(verified)
+                                    }
                                 },
                                 onForgotPin = {
                                     authenticateForPinRecovery(
@@ -757,8 +691,17 @@ class MainActivity : FragmentActivity() {
                                 },
                                 onResetPin = { pin, result ->
                                     vm.enableAppPin(pin) { saved ->
-                                        if (saved) appPinRecoveryMode = false
+                                        if (saved) keepPinOverlayForFlood = true
                                         result(saved)
+                                    }
+                                },
+                                onUnlockAnimationStarted = {
+                                    keepPinOverlayForFlood = true
+                                },
+                                onUnlockAnimationComplete = {
+                                    if (appPinUnlocked) {
+                                        appPinRecoveryMode = false
+                                        keepPinOverlayForFlood = false
                                     }
                                 }
                             )
@@ -772,276 +715,3 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-private data class NavTab(val key: String, val labelEn: String, val labelAr: String)
-
-private val appNavigationTabs = listOf(
-    NavTab("home", "Home", "الرئيسية"),
-    NavTab("academy", "Academy", "الأكاديمية"),
-    NavTab("chat", "Chat", "الدردشة"),
-    NavTab("library", "Library", "المكتبة"),
-    NavTab("settings", "Settings", "الإعدادات")
-)
-
-private fun NavTab.icon() = when (key) {
-    "home" -> Icons.Rounded.Home
-    "academy" -> Icons.Rounded.School
-    "chat" -> Icons.Rounded.SmartToy
-    "resources" -> Icons.AutoMirrored.Rounded.MenuBook
-    "library" -> Icons.Rounded.AutoStories
-    else -> Icons.Rounded.Settings
-}
-private fun NavTab.icon(selected: Boolean) = when (key) {
-    "home" -> if (selected) Icons.Filled.Home else Icons.Outlined.Home
-    "academy" -> if (selected) Icons.Filled.School else Icons.Outlined.School
-    "chat" -> if (selected) Icons.Filled.SmartToy else Icons.Outlined.SmartToy
-    "library" -> if (selected) Icons.Filled.AutoStories else Icons.Outlined.AutoStories
-    else -> if (selected) Icons.Filled.Settings else Icons.Outlined.Settings
-}
-
-private fun NavTab.accentColor() = when (key) {
-    "home" -> CyberCyan
-    "academy" -> Color(0xFF00FF88)
-    "chat" -> Color(0xFFBB66FF)
-    "resources" -> AmberZen
-    "library" -> Color(0xFFAA77FF)
-    else -> Color(0xFFFF6B35)
-}
-private fun NavTab.label(isArabic: Boolean) = if (isArabic) labelAr else labelEn
-
-@Composable
-private fun AppNavigationRail(isArabic: Boolean, activeTab: String, onTabSelected: (String) -> Unit) {
-    val haptic = LocalHapticFeedback.current
-    NavigationRail(containerColor = Color(0xFF02050D).copy(alpha = 0.98f)) {
-        Spacer(Modifier.height(12.dp))
-        appNavigationTabs.forEach { tab ->
-            val selected = activeTab == tab.key
-            val color = tab.accentColor()
-            NavigationRailItem(
-                selected = selected,
-                onClick = {
-                    if (!selected) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onTabSelected(tab.key)
-                    }
-                },
-                icon = {
-                    Icon(
-                        imageVector = tab.icon(),
-                        contentDescription = tab.label(isArabic),
-                        tint = if (selected) color else Color.White.copy(alpha = 0.35f),
-                        modifier = Modifier.size(22.dp)
-                    )
-                },
-                label = null,
-                alwaysShowLabel = false,
-                colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = color,
-                    selectedTextColor = color,
-                    unselectedIconColor = Color.White.copy(alpha = 0.35f),
-                    unselectedTextColor = Color.White.copy(alpha = 0.45f),
-                    indicatorColor = color.copy(alpha = 0.12f)
-                )
-            )
-        }
-    }
-}
-
-@Composable
-internal fun AppBottomNavBar(
-    isArabic: Boolean,
-    activeTab: String,
-    onTabSelected: (String) -> Unit,
-    onOpenScanner: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val haptic = LocalHapticFeedback.current
-    val density = LocalDensity.current
-    val displayedTabs = if (isArabic) appNavigationTabs.reversed() else appNavigationTabs
-    val selectedIndex = displayedTabs.indexOfFirst { it.key == activeTab }.coerceAtLeast(0)
-    val dialShape = RoundedCornerShape(42.dp)
-    val itemSize = 58.dp
-
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        BoxWithConstraints(
-            modifier = modifier
-                .widthIn(max = 440.dp)
-                .height(158.dp)
-                .shadow(24.dp, dialShape, clip = false)
-                .clip(dialShape)
-        ) {
-            val pulse = rememberInfiniteTransition(label = "shield_pulse")
-            val ringScale by pulse.animateFloat(
-                initialValue = 0.88f, targetValue = 1.15f,
-                animationSpec = infiniteRepeatable(tween(2800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-                label = "shield_ring_scale"
-            )
-            val ringAlpha by pulse.animateFloat(
-                initialValue = 0.34f, targetValue = 0.08f,
-                animationSpec = infiniteRepeatable(tween(2800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-                label = "shield_ring_alpha"
-            )
-            val dialWidth = maxWidth
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(AyriaDesignTokens.Colors.abyss.copy(alpha = 0.18f))
-            ) {
-                // Large astrolabe-like glass disc from the HTML identity. Only its
-                // upper section is visible, creating the liquid lens depth.
-                Box(
-                    modifier = Modifier
-                        .size(440.dp)
-                        .align(Alignment.TopCenter)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    AyriaDesignTokens.Colors.ocean.copy(alpha = 0.88f),
-                                    AyriaDesignTokens.Colors.deep.copy(alpha = 0.96f),
-                                    AyriaDesignTokens.Colors.abyss.copy(alpha = 0.98f)
-                                )
-                            )
-                        )
-                        .border(
-                            1.dp,
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.36f),
-                                    AyriaDesignTokens.Colors.glacier.copy(alpha = 0.16f),
-                                    Color.White.copy(alpha = 0.04f)
-                                )
-                            ),
-                            CircleShape
-                        )
-                )
-
-                // The water lens remains the central security action.
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 8.dp)
-                        .size(68.dp)
-                        .semantics {
-                            contentDescription = if (isArabic) "فحص المصادر والحماية" else "Security scan"
-                        }
-                        .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onOpenScanner()
-                        }
-                        .shadow(14.dp, CircleShape, clip = false)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.radialGradient(
-                                listOf(
-                                    AyriaDesignTokens.Colors.pearl.copy(alpha = 0.84f),
-                                    AyriaDesignTokens.Colors.teal.copy(alpha = 0.56f),
-                                    AyriaDesignTokens.Colors.ion.copy(alpha = 0.60f),
-                                    AyriaDesignTokens.Colors.deep.copy(alpha = 0.88f)
-                                )
-                            )
-                        )
-                        .border(
-                            1.dp,
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.84f),
-                                    AyriaDesignTokens.Colors.glacier.copy(alpha = 0.25f),
-                                    Color.White.copy(alpha = 0.10f)
-                                )
-                            ),
-                            CircleShape
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Canvas(Modifier.size(76.dp).graphicsLayer {
-                            scaleX = ringScale; scaleY = ringScale; alpha = ringAlpha
-                        }) {
-                            drawCircle(
-                                color = AyriaDesignTokens.Colors.glacier,
-                                radius = size.minDimension / 2f - 1.dp.toPx(),
-                                style = Stroke(width = 1.2.dp.toPx(), cap = StrokeCap.Round)
-                            )
-                        }
-                    Icon(Icons.Filled.Security, contentDescription = null, tint = AyriaDesignTokens.Colors.pearl, modifier = Modifier.size(29.dp))
-                }
-
-                displayedTabs.forEachIndexed { index, tab ->
-                    val selected = index == selectedIndex
-                    val baseX = 14.dp + ((dialWidth - 28.dp - itemSize) / (displayedTabs.lastIndex.coerceAtLeast(1))) * index
-                    val arcLift = when (index) {
-                        1, 3 -> 10.dp
-                        2 -> 18.dp
-                        else -> 0.dp
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .offset {
-                                IntOffset(
-                                    with(density) { baseX.toPx().roundToInt() },
-                                    with(density) { (100.dp - arcLift).toPx().roundToInt() }
-                                )
-                            }
-                            .size(itemSize)
-                            .graphicsLayer {
-                                val scale = if (selected) 1.14f else 0.92f
-                                scaleX = scale
-                                scaleY = scale
-                            }
-                            .semantics(mergeDescendants = true) {
-                                contentDescription = tab.label(isArabic)
-                                this.selected = selected
-                            }
-                            .clip(CircleShape)
-                            .clickable {
-                                if (!selected) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onTabSelected(tab.key)
-                                }
-                            }
-                            .background(
-                                if (selected) {
-                                    Brush.radialGradient(
-                                        listOf(
-                                            AyriaDesignTokens.Colors.pearl.copy(alpha = 0.42f),
-                                            AyriaDesignTokens.Colors.ion.copy(alpha = 0.32f),
-                                            AyriaDesignTokens.Colors.deep.copy(alpha = 0.42f)
-                                        )
-                                    )
-                                } else {
-                                    Brush.radialGradient(
-                                        listOf(
-                                            AyriaDesignTokens.Colors.pearl.copy(alpha = 0.13f),
-                                            AyriaDesignTokens.Colors.deep.copy(alpha = 0.24f)
-                                        )
-                                    )
-                                }
-                            )
-                            .border(
-                                1.dp,
-                                if (selected) {
-                                    AyriaDesignTokens.Colors.pearl.copy(alpha = 0.52f)
-                                } else {
-                                    AyriaDesignTokens.Colors.glacier.copy(alpha = 0.18f)
-                                },
-                                CircleShape
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = tab.icon(selected),
-                            contentDescription = null,
-                            tint = if (selected) {
-                                AyriaDesignTokens.Colors.pearl
-                            } else {
-                                AyriaDesignTokens.Colors.glacier.copy(alpha = 0.74f)
-                            },
-                            modifier = Modifier.size(if (selected) 24.dp else 22.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}

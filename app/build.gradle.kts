@@ -37,6 +37,12 @@ android {
       keyAlias = "upload"
       keyPassword = System.getenv("KEY_PASSWORD")
     }
+    create("debugConfig") {
+      storeFile = file("${rootDir}/debug.keystore")
+      storePassword = "android"
+      keyAlias = "androiddebugkey"
+      keyPassword = "android"
+    }
   }
 
   buildTypes {
@@ -48,6 +54,7 @@ android {
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
+      signingConfig = signingConfigs.getByName("debugConfig")
       // Keep preview builds separate from the installed production app so testers
       // can verify a new build without uninstalling or losing local app data.
       applicationIdSuffix = ".preview"
@@ -67,6 +74,7 @@ android {
   }
   buildFeatures {
     compose = true
+    buildConfig = true
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
 }
@@ -106,6 +114,7 @@ dependencies {
   implementation(libs.adhan)
   implementation(libs.androidx.browser)
   implementation(libs.androidx.biometric)
+  implementation(libs.androidx.webkit)
   testImplementation(libs.androidx.core)
   testImplementation(libs.androidx.junit)
   testImplementation(libs.junit)
