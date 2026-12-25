@@ -1,5 +1,4 @@
 
-Cannot open display ":0"
 # A.SYRIA — Design System & UI/UX Blueprint
 
 > **الحالة:** مواصفة تصميم فقط · بانتظار لقطات المراجع  

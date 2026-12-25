@@ -1,5 +1,4 @@
 
-Cannot open display ":0"
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
