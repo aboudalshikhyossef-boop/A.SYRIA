@@ -42,9 +42,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.brand.AyriaArabicFont
 import com.example.ui.brand.AyriaAtmosphere
+import com.example.ui.brand.AyriaActionButton
 import com.example.ui.brand.AyriaBrandMark
 import com.example.ui.brand.AyriaColors
-import com.example.ui.brand.AyriaVerseCard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -83,8 +83,6 @@ fun SplashScreen(
         launch { markScale.animateTo(1f, animationSpec = spring(dampingRatio = 0.82f, stiffness = 155f)) }
         delay(440)
         copyAlpha.animateTo(1f, animationSpec = tween(520, easing = FastOutSlowInEasing))
-        delay(430)
-        currentCallback()
     }
 
     AyriaAtmosphere(modifier = Modifier.fillMaxSize()) {
@@ -149,7 +147,7 @@ fun SplashScreen(
                     )
                     Spacer(Modifier.height(6.dp))
                     androidx.compose.material3.Text(
-                        text = if (isArabic) "سيادة رقمية. بثقة ووضوح." else "DIGITAL SOVEREIGNTY",
+                        text = if (isArabic) "السيادة الرقمية" else "DIGITAL SOVEREIGNTY",
                         color = AyriaColors.glacier.copy(alpha = 0.82f),
                         fontSize = if (compact) 12.sp else if (isArabic) 14.sp else 10.sp,
                         fontFamily = AyriaArabicFont,
@@ -157,20 +155,20 @@ fun SplashScreen(
                         letterSpacing = if (isArabic) 0.sp else 2.4.sp,
                         textAlign = TextAlign.Center
                     )
-                    Spacer(Modifier.height(if (compact) 12.dp else 18.dp))
-                    AyriaVerseCard(
-                        isArabic = isArabic,
+                    androidx.compose.material3.Text(
+                        text = if (isArabic) "مساحتك الآمنة للحماية والذكاء والمعرفة" else "YOUR SAFE SPACE FOR PROTECTION, INTELLIGENCE AND KNOWLEDGE",
+                        color = AyriaColors.muted.copy(alpha = 0.72f),
+                        fontSize = if (compact) 10.sp else 11.sp,
+                        letterSpacing = if (isArabic) 0.sp else 0.8.sp,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(if (compact) 18.dp else 24.dp))
+                    AyriaActionButton(
+                        text = if (isArabic) "ادخل إلى التطبيق" else "ENTER A.SYRIA",
+                        onClick = { currentCallback() },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(if (compact) 106.dp else 116.dp)
-                    )
-                    Spacer(Modifier.height(if (compact) 14.dp else 22.dp))
-                    androidx.compose.material3.Text(
-                        text = if (isArabic) "حماية  •  ذكاء  •  معرفة" else "PROTECTION  •  INTELLIGENCE  •  KNOWLEDGE",
-                        color = AyriaColors.muted.copy(alpha = 0.72f),
-                        fontSize = 9.sp,
-                        letterSpacing = 1.2.sp,
-                        textAlign = TextAlign.Center
+                            .height(if (compact) 50.dp else 54.dp)
                     )
                 }
             }

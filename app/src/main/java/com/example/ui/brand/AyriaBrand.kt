@@ -49,6 +49,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
 import androidx.compose.ui.unit.sp
 import com.asyria.v4.R
+import com.example.ui.design.GlassButton
+import com.example.ui.design.GlassLevel
+import com.example.ui.design.GlassSurface
 
 internal object AyriaColors {
     private data class Palette(
@@ -269,55 +272,10 @@ internal fun AyriaGlassPanel(
     shape: RoundedCornerShape = RoundedCornerShape(26.dp),
     content: @Composable BoxScope.() -> Unit
 ) {
-    val fill = if (highlighted) {
-        Brush.linearGradient(
-            colors = listOf(
-                Color(0x2A9CE8E2),
-                Color(0x171D5260),
-                Color(0x0DFFFFFF)
-            ),
-            start = Offset(0f, 0f),
-            end = Offset(900f, 900f)
-        )
-    } else {
-        Brush.linearGradient(
-            colors = listOf(
-                Color(0x1DFFFFFF),
-                Color(0x0CFFFFFF),
-                Color(0x0A72D5D0)
-            ),
-            start = Offset(0f, 0f),
-            end = Offset(900f, 900f)
-        )
-    }
-    val edge = if (highlighted) {
-        Brush.linearGradient(
-            colors = listOf(
-                Color(0x99D5FFFA),
-                AyriaColors.teal.copy(alpha = 0.46f),
-                Color.White.copy(alpha = 0.08f)
-            )
-        )
-    } else {
-        Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.15f),
-                Color.White.copy(alpha = 0.035f),
-                AyriaColors.teal.copy(alpha = 0.075f)
-            )
-        )
-    }
-
-    Box(
-        modifier = modifier
-            .shadow(
-                elevation = if (highlighted) 22.dp else 12.dp,
-                shape = shape,
-                clip = false
-            )
-            .clip(shape)
-            .background(fill, shape)
-            .border(width = 0.65.dp, brush = edge, shape = shape),
+    GlassSurface(
+        modifier = modifier,
+        shape = shape,
+        level = if (highlighted) GlassLevel.Elevated else GlassLevel.Standard,
         content = content
     )
 }
@@ -407,41 +365,15 @@ internal fun AyriaActionButton(
     enabled: Boolean = true,
     secondary: Boolean = false
 ) {
-    val shape = RoundedCornerShape(18.dp)
-    val fill = if (secondary) {
-        Brush.linearGradient(
-            listOf(
-                Color.White.copy(alpha = 0.085f),
-                Color.White.copy(alpha = 0.025f)
-            )
-        )
-    } else {
-        Brush.linearGradient(
-            listOf(
-                Color(0xFFB6F0E8),
-                AyriaColors.teal,
-                Color(0xFF55AEB8)
-            )
-        )
-    }
-    val edge = if (secondary) Color.White.copy(alpha = 0.15f) else Color(0x99D9FFFA)
-
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .background(
-                brush = if (enabled) fill else Brush.linearGradient(
-                    listOf(Color(0xFF527F83), Color(0xFF36545F))
-                ),
-                shape = shape
-            )
-            .border(1.dp, edge, shape)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center
+    GlassButton(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        level = if (secondary) GlassLevel.Subtle else GlassLevel.Elevated
     ) {
         Text(
             text = text,
-            color = if (secondary) AyriaColors.pearl else Color(0xFF06212A),
+            color = if (secondary) AyriaColors.pearl else AyriaColors.pearl,
             fontFamily = AyriaArabicFont,
             fontWeight = FontWeight.Bold,
             fontSize = 14.sp
