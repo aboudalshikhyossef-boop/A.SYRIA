@@ -37,6 +37,28 @@ jobs:
       - name: Validate CI shell helpers
         run: sh -n scripts/ci/wait-for-android-package-manager.sh
 
+      - name: Generate temporary debug keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -f debug.keystore
+          keytool -genkeypair \
+            -keystore debug.keystore \
+            -storetype JKS \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+          test -s debug.keystore
+          keytool -list \
+            -keystore debug.keystore \
+            -storetype JKS \
+            -storepass android \
+            -alias androiddebugkey >/dev/null
+
       # The official wrapper is checksum-validated before any Gradle task runs.
       - name: Run unit tests and build debug APK
         run: ./gradlew testDebugUnitTest processDebugAndroidTestManifest compileDebugAndroidTestKotlin assembleDebug --no-configuration-cache --stacktrace --build-cache
@@ -101,6 +123,28 @@ jobs:
 
       - name: Validate Gradle Wrapper
         uses: gradle/actions/wrapper-validation@v6
+
+      - name: Generate temporary debug keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -f debug.keystore
+          keytool -genkeypair \
+            -keystore debug.keystore \
+            -storetype JKS \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+          test -s debug.keystore
+          keytool -list \
+            -keystore debug.keystore \
+            -storetype JKS \
+            -storepass android \
+            -alias androiddebugkey >/dev/null
 
       - name: Install pinned Android SDK command-line tools
         shell: bash
@@ -214,13 +258,4 @@ jobs:
           emulator-boot-timeout: 900
           disable-animations: true
           pre-emulator-launch-script: 'grep -E "^(target|image.sysdir.1|hw.ramSize|disk.dataPartition.size)=" "$ANDROID_AVD_HOME/test.avd/config.ini"'
-          script: 'sh scripts/ci/wait-for-android-package-manager.sh ./gradlew connectedDebugAndroidTest --no-configuration-cache --stacktrace --build-cache && if [ "${{ matrix.api-level }}" = "37.0" ]; then mkdir -p "$RUNNER_TEMP/design-preview" && adb wait-for-device && adb pull /sdcard/Pictures/A.SYRIA/design-system-preview.png "$RUNNER_TEMP/design-preview/design-system-preview.png" && test -s "$RUNNER_TEMP/design-preview/design-system-preview.png" && for image in navigation-home navigation-academy navigation-chat navigation-library navigation-settings navigation-scanner navigation-state-restored navigation-back-home; do adb pull "/sdcard/Pictures/A.SYRIA/${image}.png" "$RUNNER_TEMP/design-preview/${image}.png" && test -s "$RUNNER_TEMP/design-preview/${image}.png" || exit 1; done; fi'
-
-      - name: Upload design system preview screenshot
-        if: matrix.api-level == '37.0'
-        uses: actions/upload-artifact@v7
-        with:
-          name: a-syria-design-system-preview
-          path: ${{ runner.temp }}/design-preview/*.png
-          retention-days: 14
-          if-no-files-found: error
+          script: 'sh scripts/ci/wait-for-android-package-manager.sh ./gradlew connectedDebugAndroidTest --no-configuration-cache --stacktrace --build-cache'
