@@ -92,11 +92,21 @@ class AyriaDesignPreviewScreenshotTest {
 
         val webView = checkNotNull(webViewRef.get()) { "Expected startup WebView" }
         assertTrue(
-            "Expected the splash screen to be ready before tapping its entry button",
+            "Expected the splash screen to be ready before tapping its entry button. " +
+                "Diagnostics: " + splashDiagnostics(webView),
             waitForJavaScriptCondition(
                 webView,
                 "document.querySelector('#splash.on') !== null && " +
-                    "document.getElementById('splashBtn')?.textContent.trim() === 'ادخل إلى التطبيق'"
+                    "document.getElementById('splashBtn')?.textContent.trim() === 'ادخل إلى التطبيق' && " +
+                    // The splash markup above is static HTML and is present before
+                    // the page script runs. A click before the script executes
+                    // throws inside onclick (onSplashEnter is undefined) and the
+                    // tap never reaches the bridge, so wait for the document to
+                    // finish and the handlers/bridge to actually exist.
+                    "document.readyState === 'complete' && " +
+                    "typeof onSplashEnter === 'function' && " +
+                    "typeof go === 'function' && " +
+                    "typeof window.AsyriaBridge?.onEnterFromSplash === 'function'"
             )
         )
 
@@ -110,13 +120,25 @@ class AyriaDesignPreviewScreenshotTest {
         }
 
         assertTrue(
-            "The queued splash tap was lost instead of opening the first onboarding slide",
+            "The queued splash tap was lost instead of opening the first onboarding slide. " +
+                "Diagnostics: " + splashDiagnostics(webView),
             waitForJavaScriptCondition(
                 webView,
                 "document.querySelector('#intro.on') !== null && " +
                     "document.getElementById('obTitle')?.textContent.trim() === 'خصوصيتك أولاً'"
             )
         )
+    }
+
+    private fun splashDiagnostics(webView: WebView): String {
+        val state = evaluateJavaScript(
+            webView,
+            "[document.readyState, typeof onSplashEnter, typeof go, " +
+                "typeof window.AsyriaBridge?.onEnterFromSplash, " +
+                "document.querySelector('#intro.on') !== null, " +
+                "document.getElementById('obTitle')?.textContent ?? ''].join(' | ')"
+        )
+        return "readyState/onSplashEnter/go/bridge/introOn/obTitle = $state"
     }
 
     private fun waitForJavaScriptCondition(

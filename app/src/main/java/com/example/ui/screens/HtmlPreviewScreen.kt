@@ -203,7 +203,18 @@ fun HtmlPreviewScreen(
                                     }
                                 }
                                 HtmlStartupDestination.INTRO -> {
-                                    evaluateJavascript("go('intro')", null)
+                                    // If the tap arrives through the bridge before
+                                    // the page script has finished executing,
+                                    // go('intro') does not exist yet and an
+                                    // immediate evaluateJavascript call would be
+                                    // silently dropped. Queue the tap instead;
+                                    // the pending effect replays it once
+                                    // pageLoaded is true.
+                                    if (pageLoaded) {
+                                        evaluateJavascript("go('intro')", null)
+                                    } else {
+                                        pendingSplashEnter = true
+                                    }
                                 }
                                 HtmlStartupDestination.SPLASH -> Unit
                             }
@@ -278,16 +289,26 @@ fun HtmlPreviewScreen(
         // WebView document are ready. Clearing it before pageLoaded becomes true
         // loses the tap and leaves a first-run user stranded on the splash screen.
         if (pendingSplashEnter && isDataLoaded && pageLoaded) {
-            pendingSplashEnter = false
             when (resolveSplashEntryDestination(isDataLoaded, onboardingCompleted)) {
                 HtmlStartupDestination.DASHBOARD -> {
+                    pendingSplashEnter = false
                     if (!completedOnce) {
                         completedOnce = true
                         currentOnEnterDashboard()
                     }
                 }
                 HtmlStartupDestination.INTRO -> {
-                    webView.evaluateJavascript("go('intro')", null)
+                    // Only clear the queued tap after the page confirms it
+                    // navigated. If the script is not ready yet, keep the tap
+                    // queued so a later recomposition can retry instead of
+                    // losing the user's tap.
+                    webView.evaluateJavascript(
+                        "typeof go === 'function' ? (go('intro'), document.querySelector('#intro.on') !== null ? 'ok' : 'pending') : 'pending'"
+                    ) { result ->
+                        if (result == "\"ok\"") {
+                            pendingSplashEnter = false
+                        }
+                    }
                 }
                 else -> Unit
             }
