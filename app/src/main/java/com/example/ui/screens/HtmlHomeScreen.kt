@@ -111,7 +111,7 @@ internal fun evaluateLocalSecurityPosture(
 
 internal fun sanitizeHomeAction(raw: String): String? = when (raw) {
     "library", "prayer", "resources", "vault", "link_scanner", "app_lock",
-    "checklist", "chat", "academy", "glossary", "settings",
+    "checklist", "posture", "chat", "academy", "glossary", "settings",
     "adaptive_feedback", "about", "network_info" -> raw
     else -> null
 }
@@ -349,6 +349,14 @@ fun HtmlHomeScreen(
                 )
                 put(
                     rowJson(
+                        "posture",
+                        "shield",
+                        if (isArabic) "فحص الأمان المحلي" else "Local Security Posture",
+                        posture.title
+                    )
+                )
+                put(
+                    rowJson(
                         "checklist",
                         "shield",
                         if (isArabic) "قائمة التحقق الأمني" else "Security Checklist",
@@ -541,6 +549,7 @@ fun HtmlHomeScreen(
                                 "link_scanner" -> latestOpenRoute("link_scanner")
                                 "app_lock" -> latestOpenRoute("app_lock")
                                 "checklist" -> latestOpenRoute("checklist")
+                                "posture" -> latestOpenRoute("posture")
                                 "glossary" -> latestOpenRoute("glossary")
                                 "adaptive_feedback" -> latestOpenRoute("adaptive_feedback")
                                 "about" -> latestOpenRoute("about")
@@ -562,18 +571,7 @@ fun HtmlHomeScreen(
                             lastCheckMs = now
                             homePrefs.edit().putLong(KEY_LAST_CHECK_MS, now).apply()
                             pushHomeData(this)
-                            val updated = evaluateLocalSecurityPosture(
-                                deviceScreenLockSecure = deviceSecure,
-                                appPinEnabled = latestAppPinEnabled,
-                                networkValidated = hasInternet,
-                                apiKeyConfigured = customApiKey.isNotBlank(),
-                                lastCheckEpochMs = now,
-                                isArabic = latestArabic
-                            )
-                            evaluateJavascript(
-                                "window.__showHomeToast && window.__showHomeToast(${JSONObject.quote(updated.summaryToast)});",
-                                null
-                            )
+                            latestOpenRoute("posture")
                         }
                     },
                     onLock = {
@@ -700,6 +698,7 @@ fun HtmlHomeScreen(
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
                     deviceSecure = isDeviceSecureNow()
+                    lastCheckMs = homePrefs.getLong(KEY_LAST_CHECK_MS, lastCheckMs)
                     if (latestScreenActive) webView.onResume()
                 }
                 Lifecycle.Event.ON_PAUSE -> webView.onPause()

@@ -5,6 +5,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import com.example.security.LocalUrlInspectionResult
+import com.example.security.UrlRiskLevel
 import com.example.ui.viewmodel.DashboardViewModel
 import org.json.JSONArray
 import org.json.JSONObject
@@ -12,19 +14,28 @@ import org.json.JSONObject
 internal fun buildLinkScannerPagePayload(
     isArabic: Boolean,
     isAnalyzing: Boolean,
-    analysisResult: String?
+    analysisResult: String?,
+    localInspection: LocalUrlInspectionResult? = null,
+    localError: String? = null,
+    hasApiKey: Boolean = false
 ): JSONObject {
+    val hasAnyResult = localInspection != null || !localError.isNullOrBlank() || !analysisResult.isNullOrBlank()
+
     val blocks = JSONArray().apply {
         put(
             pageBlock("note") {
                 put("icon", "shield")
-                put("title", if (isArabic) "مراجعة بنية الرابط فقط" else "URL-string review only")
+                put(
+                    "title",
+                    if (isArabic) "فحص فوري محلي + تحليل Gemini اختياري"
+                    else "Instant On-Device Scan + Optional Gemini Review"
+                )
                 put(
                     "text",
                     if (isArabic) {
-                        "لا يُفتح الرابط ولا يُفحص محتوى الصفحة أو DNS أو TLS أو قواعد السمعة. النتيجة ليست دليلاً على الأمان."
+                        "لا يُفتح الرابط ولا يُفحص محتوى الصفحة أو DNS أو TLS. يبدأ الفحص محلياً فوراً دون إنترنت، ويمكنك بعدها طلب مراجعة Gemini اختيارياً."
                     } else {
-                        "The URL is not opened, and page content, DNS, TLS certificates, and reputation feeds are not checked."
+                        "The URL is not opened, and page content, DNS, or TLS are not checked. Instant structural inspection runs offline first, with optional Gemini AI review."
                     }
                 )
             }
@@ -34,52 +45,108 @@ internal fun buildLinkScannerPagePayload(
                 put("id", "link_input")
                 put("inputType", "url")
                 put("disabled", isAnalyzing)
-                put("label", if (isArabic) "ألصق رابطاً لمراجعة مؤشراته الظاهرة" else "Paste a URL to inspect its visible signals")
+                put("label", if (isArabic) "ألصق رابطاً لفحصه محلياً فوراً" else "Paste a URL for instant local inspection")
                 put("placeholder", "https://example.com")
                 put("submitAction", "inspect_url")
-                put(
-                    "submitLabel",
-                    if (isAnalyzing) {
-                        if (isArabic) "جارٍ التحليل..." else "Reviewing..."
-                    } else {
-                        if (isArabic) "تحليل الرابط" else "Inspect URL"
-                    }
-                )
-                if (!analysisResult.isNullOrBlank()) {
+                put("submitLabel", if (isArabic) "فحص محلي فوري" else "Scan Locally")
+                if (hasAnyResult) {
                     put("secondaryAction", "clear_result")
-                    put("secondaryLabel", if (isArabic) "مسح النتيجة" else "Clear review")
+                    put("secondaryLabel", if (isArabic) "مسح" else "Clear")
                 }
             }
         )
+
+        if (!localError.isNullOrBlank()) {
+            put(
+                pageBlock("note") {
+                    put("icon", "touch")
+                    put("title", if (isArabic) "رابط غير صالح" else "Invalid URL")
+                    put("text", localError)
+                }
+            )
+        } else if (localInspection != null) {
+            put(
+                pageBlock("section") {
+                    put("text", if (isArabic) "الفحص المحلي على الجهاز" else "On-Device Heuristic Scan")
+                }
+            )
+            put(
+                pageBlock("row") {
+                    put("icon", if (localInspection.riskLevel == UrlRiskLevel.LOW) "shield" else "touch")
+                    put("title", "${localInspection.riskLabel} (${localInspection.score}/100)")
+                    put("subtitle", "${localInspection.host} · ${localInspection.scheme.uppercase()}")
+                    put(
+                        "badge",
+                        if (isArabic) "${localInspection.findings.size} ملاحظات"
+                        else "${localInspection.findings.size} flags"
+                    )
+                    put("checked", localInspection.riskLevel == UrlRiskLevel.LOW)
+                    put("expanded", true)
+                    put("detail", localInspection.summaryText)
+                    put(
+                        "footnote",
+                        if (isArabic) "فحص فوري محلي دون اتصال"
+                        else "Instant offline structural check"
+                    )
+                }
+            )
+
+            if (localInspection.allowsOptionalAiReview) {
+                put(
+                    pageBlock("actions") {
+                        put(
+                            "items",
+                            JSONArray().apply {
+                                put(
+                                    pageActionBtn(
+                                        label = when {
+                                            isAnalyzing -> if (isArabic) "جارٍ مراجعة Gemini..." else "Running Gemini review..."
+                                            hasApiKey -> if (isArabic) "مراجعة عميقة عبر Gemini (اختياري)" else "Deep Review with Gemini (Optional)"
+                                            else -> if (isArabic) "أضف مفتاح Gemini في الإعدادات للمراجعة العميقة" else "Add Gemini key in Settings for AI review"
+                                        },
+                                        action = "deep_gemini_review",
+                                        active = hasApiKey && !isAnalyzing,
+                                        disabled = isAnalyzing || !hasApiKey
+                                    )
+                                )
+                            }
+                        )
+                    }
+                )
+            }
+        }
+
         when {
             isAnalyzing -> {
                 put(
                     pageBlock("note") {
                         put("icon", "learn")
-                        put("title", if (isArabic) "جارٍ المراجعة..." else "Reviewing...")
-                        put("text", if (isArabic) "تتم مراجعة نص الرابط فقط." else "Reviewing URL string signals only.")
+                        put("title", if (isArabic) "جارٍ مراجعة Gemini..." else "Running Gemini AI review...")
+                        put("text", if (isArabic) "يتم تحليل نص الرابط فقط دون فتحه." else "Reviewing visible URL structure without opening it.")
                     }
                 )
             }
             !analysisResult.isNullOrBlank() -> {
                 put(
                     pageBlock("section") {
-                        put("text", if (isArabic) "نتيجة المراجعة" else "Review details")
+                        put("text", if (isArabic) "نتيجة مراجعة Gemini" else "Gemini AI Review")
                     }
                 )
                 put(
                     pageBlock("note") {
+                        put("icon", "learn")
+                        put("title", if (isArabic) "التحليل البنيوي المساعد" else "AI Structural Assessment")
                         put("text", analysisResult)
                     }
                 )
             }
-            else -> {
+            !hasAnyResult -> {
                 put(
                     pageBlock("empty") {
                         put(
                             "text",
-                            if (isArabic) "بانتظار رابط لبدء المراجعة النصية الاستدلالية."
-                            else "Waiting for a URL to begin heuristic string review."
+                            if (isArabic) "بانتظار رابط لبدء الفحص المحلي الفوري."
+                            else "Waiting for a URL to begin instant local scan."
                         )
                     }
                 )
@@ -90,7 +157,7 @@ internal fun buildLinkScannerPagePayload(
     return blocksPage(
         isArabic = isArabic,
         title = if (isArabic) "فاحص الروابط" else "Link Inspector",
-        subtitle = if (isArabic) "مراجعة نصية دون فتح الرابط" else "Heuristic review · link not opened",
+        subtitle = if (isArabic) "فحص فوري محلي · رابط غير مفتوح" else "Instant local scan · link never opened",
         blocks = blocks
     )
 }
@@ -104,10 +171,20 @@ fun HtmlLinkScannerScreen(
     val isArabic by viewModel.isArabic.collectAsState()
     val isAnalyzing by viewModel.isAnalyzingLink.collectAsState()
     val analysisResult by viewModel.linkAnalysisResult.collectAsState()
+    val localInspection by viewModel.localLinkInspection.collectAsState()
+    val localError by viewModel.localLinkError.collectAsState()
+    val apiKey by viewModel.customApiKey.collectAsState()
     val isAmber = remember(context) { HtmlThemePrefs.isAmber(context) }
 
-    val payload = remember(isArabic, isAnalyzing, analysisResult) {
-        buildLinkScannerPagePayload(isArabic, isAnalyzing, analysisResult)
+    val payload = remember(isArabic, isAnalyzing, analysisResult, localInspection, localError, apiKey) {
+        buildLinkScannerPagePayload(
+            isArabic = isArabic,
+            isAnalyzing = isAnalyzing,
+            analysisResult = analysisResult,
+            localInspection = localInspection,
+            localError = localError,
+            hasApiKey = apiKey.isNotBlank()
+        )
     }
 
     HtmlPageHost(
@@ -122,8 +199,9 @@ fun HtmlLinkScannerScreen(
             }
         },
         onAction = { action ->
-            if (action == "clear_result") {
-                viewModel.clearLinkAnalysis()
+            when (action) {
+                "clear_result" -> viewModel.clearLinkAnalysis()
+                "deep_gemini_review" -> viewModel.runOptionalGeminiUrlReview()
             }
         }
     )

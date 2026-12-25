@@ -416,5 +416,71 @@ class HtmlPreviewScreenTest {
         assertTrue(chat.has("composer"))
         assertTrue(chat.getBoolean("scrollToBottom"))
         assertTrue(chat.toString().contains("مرحبا"))
+
+        assertEquals("posture", sanitizeHomeAction("posture"))
+        val postureJson = buildSecurityPosturePagePayload(
+            isArabic = false,
+            deviceScreenLockSecure = true,
+            appPinEnabled = false,
+            networkValidated = true,
+            connectionType = "Wi-Fi",
+            apiKeyConfigured = true,
+            apiKeyStatus = "Configured (••••3456)",
+            geminiModelId = "gemini-2.5-flash",
+            lastCheckEpochMs = 1_700_000_000_000L
+        ).toString()
+        assertFalse(postureJson.contains("SECRET-KEY"))
+        assertTrue(postureJson.contains("fix:device_lock"))
+        assertTrue(postureJson.contains("fix:app_lock"))
+        assertTrue(postureJson.contains("fix:network"))
+        assertTrue(postureJson.contains("fix:api_key"))
+        assertTrue(postureJson.contains("open_checklist"))
+        assertTrue(postureJson.contains("gemini-2.5-flash"))
+
+        val scheduleDays = com.example.prayer.PrayerScheduleHelper.computeMonthlyPrayerSchedule(
+            coordinates = com.batoulapps.adhan.Coordinates(33.5138, 36.2765),
+            startDate = java.time.LocalDate.of(2026, 12, 25),
+            days = 30,
+            isArabic = true
+        )
+        val hijriToday = com.example.prayer.PrayerScheduleHelper.formatHijriDate(
+            localDate = java.time.LocalDate.of(2026, 12, 25),
+            isArabic = true
+        )
+        val monthlyLibraryJson = buildLibraryPagePayload(
+            isArabic = true,
+            selectedTab = "schedule",
+            searchQuery = "",
+            expandedKey = null,
+            items = emptyList(),
+            nextPrayerName = "الفجر",
+            nextPrayerTime = "05:30 ص",
+            nextPrayerCountdown = "02:10:00",
+            nextPrayerProgress = 0.5f,
+            qiblaDirection = 165.0,
+            allPrayerTimes = listOf("الفجر" to "05:30 ص", "الظهر" to "12:15 م"),
+            todayHijriDate = hijriToday,
+            monthlySchedule = scheduleDays
+        ).toString()
+        assertTrue(monthlyLibraryJson.contains("tab:schedule"))
+        assertTrue(monthlyLibraryJson.contains(hijriToday))
+        assertTrue(monthlyLibraryJson.contains("جدول الشهر"))
+        assertTrue(monthlyLibraryJson.contains("schedule_2026-12-25"))
+
+        val localHeuristic = com.example.security.LocalUrlHeuristics.inspect(
+            "http://192.168.1.10/login.apk",
+            isArabic = false
+        )
+        val heuristicScannerJson = buildLinkScannerPagePayload(
+            isArabic = false,
+            isAnalyzing = false,
+            analysisResult = null,
+            localInspection = localHeuristic,
+            localError = null,
+            hasApiKey = false
+        ).toString()
+        assertTrue(heuristicScannerJson.contains("deep_gemini_review"))
+        assertTrue(heuristicScannerJson.contains("On-Device Heuristic Scan"))
+        assertTrue(heuristicScannerJson.contains("\"disabled\":true"))
     }
 }

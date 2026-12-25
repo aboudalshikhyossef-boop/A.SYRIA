@@ -11,10 +11,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.example.prayer.MonthlyPrayerDay
+import com.example.prayer.PrayerScheduleHelper
 import com.example.ui.viewmodel.DashboardViewModel
 import com.example.ui.viewmodel.PrayerViewModel
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -143,7 +146,9 @@ internal fun buildLibraryPagePayload(
     allPrayerTimes: List<Pair<String, String>>,
     hasCompassSensors: Boolean = false,
     hasOrientationReading: Boolean = false,
-    azimuthDegrees: Float = 0f
+    azimuthDegrees: Float = 0f,
+    todayHijriDate: String = PrayerScheduleHelper.formatHijriDate(isArabic = isArabic),
+    monthlySchedule: List<MonthlyPrayerDay> = emptyList()
 ): JSONObject {
     val qiblaGuidance = computeQiblaCompassGuidance(
         qiblaDegrees = qiblaDirection,
@@ -153,6 +158,16 @@ internal fun buildLibraryPagePayload(
         isArabic = isArabic
     )
     val displayNextPrayer = localizePrayerLabel(nextPrayerName, isArabic)
+    val filteredSchedule = if (searchQuery.isBlank()) {
+        monthlySchedule
+    } else {
+        monthlySchedule.filter { day ->
+            day.hijriLabel.contains(searchQuery, ignoreCase = true) ||
+                day.gregorianLabel.contains(searchQuery, ignoreCase = true) ||
+                day.dayOfWeekLabel.contains(searchQuery, ignoreCase = true) ||
+                day.dateKey.contains(searchQuery, ignoreCase = true)
+        }
+    }
 
     val blocks = JSONArray().apply {
         put(
@@ -162,7 +177,7 @@ internal fun buildLibraryPagePayload(
                 put("title", "$displayNextPrayer · $nextPrayerTime")
                 put(
                     "subtitle",
-                    "$nextPrayerCountdown · ${qiblaGuidance.summaryLabel}"
+                    "$todayHijriDate · $nextPrayerCountdown · ${qiblaGuidance.summaryLabel}"
                 )
             }
         )
@@ -184,7 +199,11 @@ internal fun buildLibraryPagePayload(
             put(
                 pageBlock("note") {
                     put("icon", "book")
-                    put("title", if (isArabic) "مواقيت الصلاة اليوم" else "Today's prayer schedule")
+                    put(
+                        "title",
+                        if (isArabic) "مواقيت اليوم · $todayHijriDate"
+                        else "Today · $todayHijriDate"
+                    )
                     put("text", summary)
                 }
             )
@@ -194,6 +213,7 @@ internal fun buildLibraryPagePayload(
                 put("items", JSONArray().apply {
                     put(pageChip(if (isArabic) "الأدعية" else "Duas", "tab:duas", selectedTab == "duas"))
                     put(pageChip(if (isArabic) "الأحاديث" else "Hadiths", "tab:hadiths", selectedTab == "hadiths"))
+                    put(pageChip(if (isArabic) "جدول الشهر" else "Monthly", "tab:schedule", selectedTab == "schedule"))
                 })
             }
         )
@@ -201,7 +221,15 @@ internal fun buildLibraryPagePayload(
             pageBlock("field") {
                 put("id", "library_search")
                 put("inputType", "search")
-                put("placeholder", if (isArabic) "ابحث في الأدعية والأحاديث..." else "Search duas and hadiths...")
+                put(
+                    "placeholder",
+                    when {
+                        selectedTab == "schedule" && isArabic -> "ابحث باليوم أو التاريخ الهجري..."
+                        selectedTab == "schedule" -> "Filter by day or Hijri date..."
+                        isArabic -> "ابحث في الأدعية والأحاديث..."
+                        else -> "Search duas and hadiths..."
+                    }
+                )
                 put("value", searchQuery)
                 put("submitAction", "search")
                 put("submitLabel", if (isArabic) "بحث" else "Search")
@@ -211,7 +239,59 @@ internal fun buildLibraryPagePayload(
                 }
             }
         )
-        if (items.isEmpty()) {
+        if (selectedTab == "schedule") {
+            if (filteredSchedule.isEmpty()) {
+                put(
+                    pageBlock("empty") {
+                        put(
+                            "text",
+                            if (isArabic) "لا توجد أيام مطابقة للبحث." else "No matching schedule days."
+                        )
+                    }
+                )
+            } else {
+                put(
+                    pageBlock("section") {
+                        put(
+                            "text",
+                            if (isArabic) "مواقيت الـ ${filteredSchedule.size} يوماً القادمة (هجري وميلادي)"
+                            else "Upcoming ${filteredSchedule.size}-Day Prayer Timetable"
+                        )
+                    }
+                )
+                filteredSchedule.forEach { day ->
+                    val rowKey = "schedule_${day.dateKey}"
+                    val isExpanded = expandedKey == rowKey || (expandedKey == null && day.isToday)
+                    val fullTimes = listOf(
+                        localizePrayerLabel("FAJR", isArabic) to day.fajr,
+                        localizePrayerLabel("الشروق", isArabic) to day.sunrise,
+                        localizePrayerLabel("DHUHR", isArabic) to day.dhuhr,
+                        localizePrayerLabel("ASR", isArabic) to day.asr,
+                        localizePrayerLabel("MAGHRIB", isArabic) to day.maghrib,
+                        localizePrayerLabel("ISHA", isArabic) to day.isha
+                    ).joinToString("  ·  ") { (label, t) -> "$label $t" }
+
+                    put(
+                        pageBlock("row") {
+                            put("icon", "book")
+                            put("title", "${day.dayOfWeekLabel} · ${day.hijriLabel}")
+                            put(
+                                "subtitle",
+                                "${day.gregorianLabel} · ${localizePrayerLabel("FAJR", isArabic)} ${day.fajr} · ${localizePrayerLabel("MAGHRIB", isArabic)} ${day.maghrib}"
+                            )
+                            put(
+                                "badge",
+                                if (day.isToday) (if (isArabic) "اليوم" else "Today") else day.gregorianLabel
+                            )
+                            put("checked", day.isToday)
+                            put("expanded", isExpanded)
+                            put("detail", fullTimes)
+                            put("action", "expand:$rowKey")
+                        }
+                    )
+                }
+            }
+        } else if (items.isEmpty()) {
             put(
                 pageBlock("empty") {
                     put(
@@ -244,10 +324,15 @@ internal fun buildLibraryPagePayload(
             }
         }
     }
+    val headerSubtitle = when {
+        selectedTab == "schedule" -> todayHijriDate
+        isArabic -> "${items.size} مدخل · $todayHijriDate"
+        else -> "${items.size} entries · $todayHijriDate"
+    }
     return blocksPage(
         isArabic = isArabic,
         title = if (isArabic) "مكتبة السكينة" else "Quiet Library",
-        subtitle = if (isArabic) "${items.size} مدخل" else "${items.size} entries",
+        subtitle = headerSubtitle,
         blocks = blocks
     )
 }
@@ -266,6 +351,7 @@ fun HtmlLibraryScreen(
     val nextPrayerProgress by prayerViewModel.nextPrayerProgress.collectAsState()
     val qiblaDirection by prayerViewModel.qiblaDirection.collectAsState()
     val prayerTimes by prayerViewModel.allPrayerTimes.collectAsState()
+    val coordinates by prayerViewModel.coordinates.collectAsState()
     val hasCompassSensors by viewModel.hasCompassSensors.collectAsState()
     val hasOrientationReading by viewModel.hasOrientationReading.collectAsState()
     val rawAzimuth by viewModel.azimuth.collectAsState()
@@ -279,21 +365,39 @@ fun HtmlLibraryScreen(
     var expandedKey by remember { mutableStateOf<String?>(null) }
     var clearDraftSignal by remember { mutableIntStateOf(0) }
 
+    val todayKey = LocalDate.now().toString()
+    val todayHijriDate = remember(todayKey, isArabic) {
+        PrayerScheduleHelper.formatHijriDate(LocalDate.now(), isArabic)
+    }
+    val monthlySchedule = remember(coordinates, todayKey, isArabic) {
+        PrayerScheduleHelper.computeMonthlyPrayerSchedule(
+            coordinates = coordinates ?: PrayerViewModel.DAMASCUS,
+            startDate = LocalDate.now(),
+            days = 30,
+            isArabic = isArabic
+        )
+    }
+
     val displayedItems = remember(selectedTab, searchQuery, allData) {
-        val source = allData[selectedTab].orEmpty()
-        if (searchQuery.isBlank()) source
-        else source.filter { item ->
-            item.title.contains(searchQuery, ignoreCase = true) ||
-                item.body.contains(searchQuery, ignoreCase = true) ||
-                item.tag.contains(searchQuery, ignoreCase = true) ||
-                item.reference.contains(searchQuery, ignoreCase = true)
+        if (selectedTab == "schedule") {
+            emptyList()
+        } else {
+            val source = allData[selectedTab].orEmpty()
+            if (searchQuery.isBlank()) source
+            else source.filter { item ->
+                item.title.contains(searchQuery, ignoreCase = true) ||
+                    item.body.contains(searchQuery, ignoreCase = true) ||
+                    item.tag.contains(searchQuery, ignoreCase = true) ||
+                    item.reference.contains(searchQuery, ignoreCase = true)
+            }
         }
     }
 
     val payload = remember(
         isArabic, selectedTab, searchQuery, expandedKey, displayedItems,
         nextPrayerName, nextPrayerTime, nextPrayerCountdown, nextPrayerProgress,
-        qiblaDirection, prayerTimes, hasCompassSensors, hasOrientationReading, quantizedAzimuth
+        qiblaDirection, prayerTimes, hasCompassSensors, hasOrientationReading, quantizedAzimuth,
+        todayHijriDate, monthlySchedule
     ) {
         buildLibraryPagePayload(
             isArabic = isArabic,
@@ -309,7 +413,9 @@ fun HtmlLibraryScreen(
             allPrayerTimes = prayerTimes.toList(),
             hasCompassSensors = hasCompassSensors,
             hasOrientationReading = hasOrientationReading,
-            azimuthDegrees = quantizedAzimuth
+            azimuthDegrees = quantizedAzimuth,
+            todayHijriDate = todayHijriDate,
+            monthlySchedule = monthlySchedule
         )
     }
 
@@ -340,13 +446,22 @@ fun HtmlLibraryScreen(
                     expandedKey = null
                     clearDraftSignal++
                 }
+                action == "tab:schedule" -> {
+                    selectedTab = "schedule"
+                    searchQuery = ""
+                    expandedKey = null
+                    clearDraftSignal++
+                }
                 action == "clear_search" -> {
                     searchQuery = ""
                     clearDraftSignal++
                 }
                 action.startsWith("expand:") -> {
                     val key = action.removePrefix("expand:")
-                    expandedKey = if (expandedKey == key) null else key
+                    val isCurrentlyDefaultExpanded = selectedTab == "schedule" &&
+                        expandedKey == null &&
+                        key == "schedule_$todayKey"
+                    expandedKey = if (expandedKey == key || isCurrentlyDefaultExpanded) "__none__" else key
                 }
                 action.startsWith("source:") -> {
                     val key = action.removePrefix("source:")

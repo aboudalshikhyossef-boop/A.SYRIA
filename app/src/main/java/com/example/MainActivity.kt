@@ -56,6 +56,7 @@ import com.example.ui.screens.HtmlPinLockScreen
 import com.example.ui.screens.HtmlPreviewScreen
 import com.example.ui.screens.HtmlResourcesScreen
 import com.example.ui.screens.HtmlSecureVaultScreen
+import com.example.ui.screens.HtmlSecurityPostureScreen
 import com.example.ui.screens.HtmlSettingsScreen
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.viewmodel.DashboardViewModel
@@ -562,10 +563,12 @@ class MainActivity : FragmentActivity() {
                                 }
                                 val isAcademyOpen   by vm.isAcademyOpen.collectAsState()
                                 val isResourcesOpen by vm.isResourcesOpen.collectAsState()
+                                val isSettingsOpen  by vm.isSettingsOpen.collectAsState()
                                 val isVaultViewOpen by vm.isVaultViewOpen.collectAsState()
 
                                 LaunchedEffect(isAcademyOpen)   { if (isAcademyOpen)   { activeTab = "academy";   vm.setAcademyOpen(false) } }
                                 LaunchedEffect(isResourcesOpen) { if (isResourcesOpen) { activeTab = "resources"; vm.setResourcesOpen(false) } }
+                                LaunchedEffect(isSettingsOpen)  { if (isSettingsOpen && activeTab != "settings") { activeTab = "settings" } }
 
                                 LaunchedEffect(activeTab, isVaultViewOpen, isPinOverlayVisible) {
                                     val shouldShowBars = isPinOverlayVisible || (activeTab == "home" && !isVaultViewOpen)
@@ -686,6 +689,22 @@ class MainActivity : FragmentActivity() {
                                 HtmlChecklistScreen(
                                     viewModel = vm,
                                     onBack = { navController.popBackStack() }
+                                )
+                            }
+                            composable("posture") {
+                                HtmlSecurityPostureScreen(
+                                    viewModel = vm,
+                                    onBack = { navController.popBackStack() },
+                                    onOpenAppLock = {
+                                        navController.navigate("app_lock") { launchSingleTop = true }
+                                    },
+                                    onOpenSettings = {
+                                        vm.setSettingsOpen(true)
+                                        navController.popBackStack()
+                                    },
+                                    onOpenChecklist = {
+                                        navController.navigate("checklist") { launchSingleTop = true }
+                                    }
                                 )
                             }
                             composable("adaptive_feedback") {
