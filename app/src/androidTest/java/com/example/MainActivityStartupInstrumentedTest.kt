@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -22,6 +23,14 @@ class MainActivityStartupInstrumentedTest {
 
     @Test
     fun launcherActivityReachesFirstRunWelcomeScreen() {
+        composeRule.waitUntil(timeoutMillis = 20_000) {
+            composeRule
+                .onAllNodesWithText("ادخل إلى التطبيق")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeRule.onNodeWithText("ادخل إلى التطبيق").performClick()
+
         composeRule.waitUntil(timeoutMillis = 20_000) {
             composeRule
                 .onAllNodesWithText("منظومة رقمية متكاملة")
