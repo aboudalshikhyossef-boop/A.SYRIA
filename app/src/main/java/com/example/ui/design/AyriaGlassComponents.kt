@@ -1,6 +1,5 @@
 package com.example.ui.design
 
-import android.os.Build
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -89,7 +88,7 @@ private fun GlassLevel.elevation(): Dp = when (this) {
  * Base Frosted Glass primitive.
  *
  * backdropContent is an isolated visual copy/source for this surface. It is blurred
- * independently on API 31+, while the foreground content remains sharp. Callers
+ * independently on Android 13+, while the foreground content remains sharp. Callers
  * that do not supply a backdrop still receive the tinted glass treatment.
  */
 @Composable
@@ -100,7 +99,7 @@ fun GlassSurface(
     backdropContent: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val platformBlurAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val platformBlurAvailable = true
     val fill = if (platformBlurAvailable) {
         AyriaDesignTokens.Colors.pearl.copy(alpha = level.fillAlpha())
     } else {

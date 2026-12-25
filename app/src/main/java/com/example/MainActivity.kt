@@ -1,7 +1,6 @@
 package com.example
 
 import android.Manifest
-import android.app.Activity
 import android.app.KeyguardManager
 import android.content.pm.PackageManager
 import android.os.Build
@@ -112,10 +111,8 @@ class MainActivity : FragmentActivity() {
     private fun applySystemBarAppearance() {
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.isNavigationBarContrastEnforced = false
-            window.isStatusBarContrastEnforced = false
-        }
+        window.isNavigationBarContrastEnforced = false
+        window.isStatusBarContrastEnforced = false
         WindowInsetsControllerCompat(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
@@ -132,65 +129,7 @@ class MainActivity : FragmentActivity() {
         if (hasFocus) window.decorView.post { applySystemBarAppearance() }
     }
 
-    private var pendingCredentialSuccess: (() -> Unit)? = null
-    private var pendingCredentialOnCancel: (() -> Unit)? = null
-    private var pendingCredentialIsStartupGate = false
-
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
-
-    private val deviceCredentialLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            val onSuccess = pendingCredentialSuccess
-            val onCancel = pendingCredentialOnCancel
-            val isStartupGate = pendingCredentialIsStartupGate
-            pendingCredentialSuccess = null
-            pendingCredentialOnCancel = null
-            pendingCredentialIsStartupGate = false
-            isAuthInProgress = false
-
-            if (result.resultCode == Activity.RESULT_OK) {
-                if (isStartupGate) {
-                    hasCompletedStartupGate = true
-                    requestEssentialPermissionsOnce()
-                }
-                onSuccess?.invoke()
-            } else {
-                android.util.Log.i("A.SYRIA.Auth", "Device credential flow cancelled by the user")
-                onCancel?.invoke()
-            }
-        }
-
-    @Suppress("DEPRECATION")
-    private fun launchLegacyDeviceCredential(
-        title: String,
-        subtitle: String,
-        onSuccess: () -> Unit,
-        closeOnCancel: Boolean,
-        onCancel: (() -> Unit)? = null
-    ): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return false
-
-        val keyguardManager = getSystemService(KEYGUARD_SERVICE) as KeyguardManager
-        if (!keyguardManager.isDeviceSecure) return false
-
-        val credentialIntent = keyguardManager.createConfirmDeviceCredentialIntent(title, subtitle)
-            ?: return false
-
-        return runCatching {
-            pendingCredentialSuccess = onSuccess
-            pendingCredentialOnCancel = onCancel
-            pendingCredentialIsStartupGate = closeOnCancel
-            isAuthInProgress = true
-            deviceCredentialLauncher.launch(credentialIntent)
-            true
-        }.getOrElse {
-            pendingCredentialSuccess = null
-            pendingCredentialOnCancel = null
-            pendingCredentialIsStartupGate = false
-            isAuthInProgress = false
-            false
-        }
-    }
 
     private fun scheduleBackgroundWorkSafely() {
         if (hasScheduledBackgroundWork) return
@@ -237,10 +176,8 @@ class MainActivity : FragmentActivity() {
 
     private fun requestEssentialPermissions() {
         val needed = mutableListOf<String>()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-                needed.add(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            needed.add(Manifest.permission.POST_NOTIFICATIONS)
         if (needed.isNotEmpty()) permissionLauncher.launch(needed.toTypedArray())
     }
 
@@ -273,38 +210,8 @@ class MainActivity : FragmentActivity() {
 
         val title = if (isArabic) "استرداد قفل A.SYRIA" else "Recover A.SYRIA app lock"
         val subtitle = if (isArabic) "أكد هويتك باستخدام وسيلة حماية الهاتف" else "Verify with your phone's secure authentication"
-
-        fun launchLegacyCredential(): Boolean {
-            return launchLegacyDeviceCredential(
-                title = title,
-                subtitle = subtitle,
-                onSuccess = onAuthenticated,
-                closeOnCancel = false,
-                onCancel = {
-                    onFailure(
-                        if (isArabic) "تم إلغاء استرداد الرمز. ما زال التطبيق مقفلاً."
-                        else "Recovery was cancelled. The app remains locked."
-                    )
-                }
-            )
-        }
-
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R && !hasStrongBiometric) {
-            if (!launchLegacyCredential()) {
-                onFailure(
-                    if (isArabic) "تعذّر فتح شاشة قفل الهاتف. تحقق من إعداد PIN أو النمط أو كلمة المرور."
-                    else "Could not open the phone credential screen. Check its PIN, pattern, or password settings."
-                )
-            }
-            return
-        }
-
-        val allowedAuthenticators = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            BiometricManager.Authenticators.DEVICE_CREDENTIAL or
-                if (hasStrongBiometric) BiometricManager.Authenticators.BIOMETRIC_STRONG else 0
-        } else {
-            BiometricManager.Authenticators.BIOMETRIC_STRONG
-        }
+        val allowedAuthenticators = BiometricManager.Authenticators.DEVICE_CREDENTIAL or
+            if (hasStrongBiometric) BiometricManager.Authenticators.BIOMETRIC_STRONG else 0
 
         try {
             val prompt = BiometricPrompt(
@@ -313,22 +220,10 @@ class MainActivity : FragmentActivity() {
                 object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                         isAuthInProgress = false
-                        if (
-                            Build.VERSION.SDK_INT < Build.VERSION_CODES.R &&
-                            errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON
-                        ) {
-                            if (!launchLegacyCredential()) {
-                                onFailure(
-                                    if (isArabic) "تعذّر فتح مصادقة الهاتف الاحتياطية."
-                                    else "The phone-credential fallback could not be opened."
-                                )
-                            }
-                        } else {
-                            onFailure(
-                                if (isArabic) "لم تكتمل المصادقة. أعد المحاولة أو استخدم رمز الهاتف."
-                                else "Authentication did not complete. Retry or use your phone credential."
-                            )
-                        }
+                        onFailure(
+                            if (isArabic) "لم تكتمل المصادقة. أعد المحاولة أو استخدم رمز الهاتف."
+                            else "Authentication did not complete. Retry or use your phone credential."
+                        )
                     }
 
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
@@ -347,31 +242,15 @@ class MainActivity : FragmentActivity() {
                 .setSubtitle(subtitle)
                 .setAllowedAuthenticators(allowedAuthenticators)
 
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-                infoBuilder.setNegativeButtonText(
-                    if (isArabic) "استخدام رمز الهاتف" else "Use phone PIN"
-                )
-            }
-
             isAuthInProgress = true
             prompt.authenticate(infoBuilder.build())
         } catch (error: Exception) {
             isAuthInProgress = false
             android.util.Log.e("A.SYRIA.Auth", "Could not launch device authentication for app PIN recovery", error)
-            if (
-                Build.VERSION.SDK_INT < Build.VERSION_CODES.R &&
-                !launchLegacyCredential()
-            ) {
-                onFailure(
-                    if (isArabic) "تعذّر تشغيل مصادقة الهاتف. أعد المحاولة."
-                    else "Phone authentication could not start. Please retry."
-                )
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                onFailure(
-                    if (isArabic) "تعذّر تشغيل مصادقة الهاتف. أعد المحاولة."
-                    else "Phone authentication could not start. Please retry."
-                )
-            }
+            onFailure(
+                if (isArabic) "تعذّر تشغيل مصادقة الهاتف. أعد المحاولة."
+                else "Phone authentication could not start. Please retry."
+            )
         }
     }
 
@@ -411,8 +290,6 @@ class MainActivity : FragmentActivity() {
                     fun triggerBiometricAuth(title: String, subtitle: String, onSuccess: () -> Unit, closeOnCancel: Boolean = false) {
                         if (isAuthInProgress || isFinishing || isDestroyed) return
 
-                        val apiLevel = Build.VERSION.SDK_INT
-                        val supportsDeviceCredentialInPrompt = apiLevel >= Build.VERSION_CODES.R
                         val biometricAuthenticator = BiometricManager.Authenticators.BIOMETRIC_STRONG
                         val deviceCredentialAuthenticator = BiometricManager.Authenticators.DEVICE_CREDENTIAL
                         val biometricManager = BiometricManager.from(this@MainActivity)
@@ -422,37 +299,14 @@ class MainActivity : FragmentActivity() {
                         val hasStrongBiometric = try {
                             biometricManager.canAuthenticate(biometricAuthenticator) == BiometricManager.BIOMETRIC_SUCCESS
                         } catch (error: RuntimeException) {
-                            android.util.Log.e("A.SYRIA.Auth", "Biometric availability check failed on API $apiLevel", error)
+                            android.util.Log.e("A.SYRIA.Auth", "Biometric availability check failed", error)
                             false
                         }
 
-                        if (!supportsDeviceCredentialInPrompt && !hasStrongBiometric && hasSecureDeviceCredential) {
-                            val legacyCredentialLaunched = launchLegacyDeviceCredential(
-                                title,
-                                subtitle,
-                                onSuccess,
-                                closeOnCancel,
-                                onCancel = if (closeOnCancel) {
-                                    { startupGateMessage = if (isAr) "تم إلغاء إدخال رمز قفل الجهاز. أعد المحاولة أو اختر المتابعة دون قفل." else "Device credential entry was cancelled. Retry or continue without the app lock." }
-                                } else null
-                            )
-                            if (legacyCredentialLaunched) return
-
-                            // A configured PIN/pattern exists. If Android cannot open its credential
-                            // screen, keep the app locked instead of silently disabling the gate.
-                            startupGateMessage = if (isAr) {
-                                "تعذّر فتح شاشة PIN أو النمط في هذا الجهاز. أعد المحاولة أو اختر المتابعة دون قفل."
-                            } else {
-                                "Android could not open the device PIN/pattern screen. Retry or explicitly continue without the app lock."
-                            }
-                            Toast.makeText(this@MainActivity, startupGateMessage, Toast.LENGTH_LONG).show()
-                            return
-                        }
-
                         val allowedAuthenticators = when {
-                            supportsDeviceCredentialInPrompt && hasSecureDeviceCredential && hasStrongBiometric ->
+                            hasSecureDeviceCredential && hasStrongBiometric ->
                                 biometricAuthenticator or deviceCredentialAuthenticator
-                            supportsDeviceCredentialInPrompt && hasSecureDeviceCredential ->
+                            hasSecureDeviceCredential ->
                                 deviceCredentialAuthenticator
                             hasStrongBiometric ->
                                 biometricAuthenticator
@@ -485,28 +339,9 @@ class MainActivity : FragmentActivity() {
                                         isAuthInProgress = false
                                         android.util.Log.w(
                                             "A.SYRIA.Auth",
-                                            "Authentication ended with code=$code on API $apiLevel: $msg"
+                                            "Authentication ended with code=$code: $msg"
                                         )
-
-                                        if (
-                                            code == BiometricPrompt.ERROR_NEGATIVE_BUTTON &&
-                                            !supportsDeviceCredentialInPrompt &&
-                                            hasSecureDeviceCredential
-                                        ) {
-                                            if (
-                                                !launchLegacyDeviceCredential(
-                                                    title,
-                                                    subtitle,
-                                                    onSuccess,
-                                                    closeOnCancel,
-                                                    onCancel = if (closeOnCancel) {
-                                                        { startupGateMessage = if (isAr) "تم إلغاء المصادقة برمز الجهاز. أعد المحاولة أو اختر المتابعة دون قفل." else "Device credential authentication was cancelled. Retry or continue without the app lock." }
-                                                    } else null
-                                                ) && closeOnCancel
-                                            ) {
-                                                startupGateMessage = if (isAr) "تعذّر فتح قفل الجهاز. أعد المحاولة." else "The device credential screen could not be opened. Please retry."
-                                            }
-                                        } else if (closeOnCancel) {
+                                        if (closeOnCancel) {
                                             startupGateMessage = if (code == BiometricPrompt.ERROR_USER_CANCELED) {
                                                 if (isAr) "ألغيت المصادقة. التطبيق ما زال مقفلًا؛ أعد المحاولة أو اختر المتابعة دون قفل."
                                                 else "Authentication was cancelled. The app remains locked; retry or continue without the app lock."
@@ -540,19 +375,6 @@ class MainActivity : FragmentActivity() {
                                 .setSubtitle(subtitle)
                                 .setAllowedAuthenticators(authenticators)
 
-                            if (
-                                !supportsDeviceCredentialInPrompt &&
-                                authenticators == biometricAuthenticator
-                            ) {
-                                promptInfoBuilder.setNegativeButtonText(
-                                    if (hasSecureDeviceCredential) {
-                                        if (isAr) "استخدام رمز قفل الجهاز" else "Use device PIN"
-                                    } else {
-                                        if (isAr) "إلغاء" else "Cancel"
-                                    }
-                                )
-                            }
-
                             prompt.authenticate(promptInfoBuilder.build())
                         }
 
@@ -563,12 +385,11 @@ class MainActivity : FragmentActivity() {
                             isAuthInProgress = false
                             android.util.Log.e(
                                 "A.SYRIA.Auth",
-                                "Failed to build or launch authentication prompt on API $apiLevel",
+                                "Failed to build or launch authentication prompt",
                                 error
                             )
 
                             if (
-                                supportsDeviceCredentialInPrompt &&
                                 hasSecureDeviceCredential &&
                                 allowedAuthenticators != deviceCredentialAuthenticator
                             ) {
@@ -581,20 +402,6 @@ class MainActivity : FragmentActivity() {
                                     android.util.Log.e("A.SYRIA.Auth", "Device credential fallback failed", fallbackError)
                                 }
                             }
-
-                            if (
-                                !supportsDeviceCredentialInPrompt &&
-                                hasSecureDeviceCredential &&
-                                launchLegacyDeviceCredential(
-                                    title,
-                                    subtitle,
-                                    onSuccess,
-                                    closeOnCancel,
-                                    onCancel = if (closeOnCancel) {
-                                        { startupGateMessage = if (isAr) "تم إلغاء المصادقة. التطبيق ما زال مقفلًا." else "Authentication was cancelled. The app remains locked." }
-                                    } else null
-                                )
-                            ) return
 
                             startupGateMessage = if (isAr) {
                                 "تعذّر فتح نافذة المصادقة. أعد المحاولة أو اختر المتابعة دون قفل."

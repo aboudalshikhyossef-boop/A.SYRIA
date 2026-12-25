@@ -1,6 +1,5 @@
 package com.example
 
-import android.os.Build
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -14,17 +13,13 @@ class BiometricPromptCompatibilityInstrumentedTest {
 
     @Test
     fun promptConfigurationBuildsOnTheCurrentAndroidVersion() {
-        val apiLevel = Build.VERSION.SDK_INT
-        val authenticators = BiometricCompatibility.allowedAuthenticators(apiLevel)
+        val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
+            BiometricManager.Authenticators.DEVICE_CREDENTIAL
 
         val builder = BiometricPrompt.PromptInfo.Builder()
             .setTitle("A.SYRIA")
             .setSubtitle("Compatibility check")
             .setAllowedAuthenticators(authenticators)
-
-        if (BiometricCompatibility.usesLegacyCredentialFallback(apiLevel)) {
-            builder.setNegativeButtonText("Use device PIN")
-        }
 
         assertNotNull(builder.build())
 

@@ -5,7 +5,6 @@ package com.example.worker
   import android.content.Context
   import android.Manifest
 import android.content.pm.PackageManager
-  import android.os.Build
   import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
   import androidx.work.CoroutineWorker
@@ -146,8 +145,7 @@ import kotlinx.coroutines.flow.first
       }
 
       private fun createNotificationChannels() {
-          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-              val notificationManager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+          val notificationManager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
               val prayerChannel = NotificationChannel(
                   CHANNEL_PRAYER,
@@ -195,10 +193,9 @@ import kotlinx.coroutines.flow.first
                   lightColor = android.graphics.Color.YELLOW
               }
 
-              notificationManager.createNotificationChannel(prayerChannel)
-              notificationManager.createNotificationChannel(securityChannel)
-              notificationManager.createNotificationChannel(wisdomChannel)
-          }
+          notificationManager.createNotificationChannel(prayerChannel)
+          notificationManager.createNotificationChannel(securityChannel)
+          notificationManager.createNotificationChannel(wisdomChannel)
       }
 
       private fun checkAndNotifyPrayer(isAr: Boolean) {
@@ -288,9 +285,8 @@ import kotlinx.coroutines.flow.first
       }
 
       private fun showNotification(title: String, message: String, id: Int, channelId: String = CHANNEL_PRAYER) {
-          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-              applicationContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-                  PackageManager.PERMISSION_GRANTED
+          if (applicationContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+              PackageManager.PERMISSION_GRANTED
           ) {
               return
           }

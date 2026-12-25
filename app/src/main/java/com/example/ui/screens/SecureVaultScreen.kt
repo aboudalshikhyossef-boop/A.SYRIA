@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
@@ -120,11 +119,13 @@ fun SecureVaultScreen(viewModel: DashboardViewModel, isArabic: Boolean, onClose:
 
     fun removeOriginal(uri: Uri) {
         try {
-            val mediaUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                if (uri.authority == "media") uri else runCatching { MediaStore.getMediaUri(context, uri) }.getOrNull()
-            } else null
+            val mediaUri = if (uri.authority == "media") {
+                uri
+            } else {
+                runCatching { MediaStore.getMediaUri(context, uri) }.getOrNull()
+            }
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && mediaUri != null && mediaUri.authority == "media") {
+            if (mediaUri != null && mediaUri.authority == "media") {
                 val request = MediaStore.createDeleteRequest(context.contentResolver, listOf(mediaUri))
                 message = if (isArabic) "بانتظار تأكيد Android لحذف الأصل..." else "Waiting for Android approval to delete the original..."
                 deleteRequestLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
