@@ -868,7 +868,13 @@ internal fun AppBottomNavBar(
                 .shadow(22.dp, capsuleShape, clip = false)
                 .clip(capsuleShape)
                 .background(
-                    Brush.verticalGradient(listOf(Color(0xE51A3653), Color(0xF20A1C31), Color(0xEA071629)))
+                    Brush.verticalGradient(
+                        listOf(
+                            AyriaDesignTokens.Colors.ocean.copy(alpha = 0.88f),
+                            AyriaDesignTokens.Colors.deep.copy(alpha = 0.95f),
+                            AyriaDesignTokens.Colors.abyss.copy(alpha = 0.92f)
+                        )
+                    )
                 )
                 .border(
                     1.dp,
@@ -940,7 +946,15 @@ internal fun AppBottomNavBar(
                         .graphicsLayer { scaleX = indicatorScale.value; scaleY = 1f }
                         .shadow(8.dp, RoundedCornerShape(30.dp), clip = false)
                         .clip(RoundedCornerShape(30.dp))
-                        .background(Brush.verticalGradient(listOf(Color(0xAA8AD9F4), Color(0x664B9CC5), Color(0x33214B70))))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    AyriaDesignTokens.Colors.glacier.copy(alpha = 0.66f),
+                                    AyriaDesignTokens.Colors.ion.copy(alpha = 0.40f),
+                                    AyriaDesignTokens.Colors.deep.copy(alpha = 0.20f)
+                                )
+                            )
+                        )
                         .border(
                             1.dp,
                             Brush.verticalGradient(

@@ -315,6 +315,7 @@ import java.util.Date
               .setContentTitle(title)
               .setContentText(message)
               .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+              .setColor(notificationAccentColor())
               .setCategory(category)
               .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
               .setAutoCancel(true)
@@ -333,5 +334,13 @@ import java.util.Date
           // On Android 8+, channel settings remain user-controlled. Do not override
           // channel sound/vibration with per-notification hard-coded values.
           runCatching { notificationManager.notify(id, builder.build()) }
+      }
+
+      private fun notificationAccentColor(): Int {
+          return if (AdaptiveEngine(applicationContext).uiConfig.value.resolvedVisualTheme() == "amber") {
+              android.graphics.Color.rgb(232, 137, 43)
+          } else {
+              android.graphics.Color.rgb(47, 107, 255)
+          }
       }
   }

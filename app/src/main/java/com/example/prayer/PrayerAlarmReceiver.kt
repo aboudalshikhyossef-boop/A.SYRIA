@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.example.data.SovereignDataStore
+import com.example.adaptive.AdaptiveEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -40,6 +41,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                         .setSmallIcon(android.R.drawable.btn_star_big_on)
                         .setContentTitle(if (isArabic) "حان وقت صلاة $name" else "$name prayer time")
                         .setContentText(if (isArabic) "الصلاة خير من كل ما يشغلك." else "Prayer is better than everything that distracts you.")
+                        .setColor(notificationAccentColor(context))
                         .setPriority(NotificationCompat.PRIORITY_HIGH)
                         .setCategory(NotificationCompat.CATEGORY_ALARM)
                         .setAutoCancel(true)
@@ -76,6 +78,14 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                     enableVibration(true)
                 }
             )
+        }
+    }
+
+    private fun notificationAccentColor(context: Context): Int {
+        return if (AdaptiveEngine(context).uiConfig.value.resolvedVisualTheme() == "amber") {
+            android.graphics.Color.rgb(232, 137, 43)
+        } else {
+            android.graphics.Color.rgb(47, 107, 255)
         }
     }
 
