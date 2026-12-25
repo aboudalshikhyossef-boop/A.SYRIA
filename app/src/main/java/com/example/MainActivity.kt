@@ -273,7 +273,8 @@ class MainActivity : FragmentActivity() {
             }
 
             val uiConfig             by vm.uiConfig.collectAsState()
-            val isAr                 by vm.isArabic.collectAsState()
+            val isAr                 by vm.isCannot open display ":0"
+Arabic.collectAsState()
             val calibrationCompleted by vm.calibrationCompleted.collectAsState()
             val onboardingCompleted  by vm.onboardingCompleted.collectAsState()
             val isDataLoaded         by vm.isDataLoaded.collectAsState()

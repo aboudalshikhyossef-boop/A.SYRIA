@@ -2,6 +2,7 @@ package com.example.ui.design
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -18,8 +19,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -40,7 +39,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -50,6 +53,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.awaitPointerEventScope
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -103,6 +109,18 @@ fun GlassSurface(
     content: @Composable BoxScope.() -> Unit
 ) {
     val platformBlurAvailable = true
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var touchPoint by remember { mutableStateOf<Offset?>(null) }
+    var rippleOrigin by remember { mutableStateOf<Offset?>(null) }
+    var rippleToken by remember { mutableIntStateOf(0) }
+    val rippleProgress = remember { Animatable(1f) }
+
+    LaunchedEffect(rippleToken) {
+        if (rippleToken == 0) return@LaunchedEffect
+        rippleProgress.snapTo(0f)
+        rippleProgress.animateTo(1f, animationSpec = tween(650))
+    }
+
     val fill = if (platformBlurAvailable) {
         AyriaDesignTokens.Colors.pearl.copy(alpha = level.fillAlpha())
     } else {
@@ -113,6 +131,26 @@ fun GlassSurface(
         modifier = modifier
             .shadow(elevation = level.elevation(), shape = shape, clip = false)
             .clip(shape)
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    var wasPressed = false
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull() ?: continue
+                        if (change.pressed) {
+                            if (!wasPressed) {
+                                rippleOrigin = change.position
+                                rippleToken += 1
+                                wasPressed = true
+                            }
+                            touchPoint = change.position
+                        } else {
+                            wasPressed = false
+                            touchPoint = null
+                        }
+                    }
+                }
+            }
     ) {
         if (backdropContent != null) {
             Box(
@@ -149,6 +187,43 @@ fun GlassSurface(
         )
 
         content()
+
+        // The HTML identity uses a moving reflection on every glass surface.
+        // Keeping it in the shared primitive makes every screen behave consistently.
+        touchPoint?.let { point ->
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                AyriaDesignTokens.Colors.pearl.copy(alpha = 0.27f),
+                                AyriaDesignTokens.Colors.glacier.copy(alpha = 0.12f),
+                                Color.Transparent
+                            ),
+                            center = point,
+                            radius = with(density) { 170.dp.toPx() }
+                        )
+                    )
+            )
+        }
+
+        rippleOrigin?.let { origin ->
+            if (rippleProgress.value < 1f) {
+                androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+                    drawCircle(
+                        color = AyriaDesignTokens.Colors.glacier.copy(
+                            alpha = 0.34f * (1f - rippleProgress.value)
+                        ),
+                        center = origin,
+                        radius = with(density) {
+                            8.dp.toPx() + (92.dp.toPx() * rippleProgress.value)
+                        },
+                        style = Stroke(width = 1.dp.toPx())
+                    )
+                }
+            }
+        }
 
         Box(
             modifier = Modifier
@@ -222,37 +297,13 @@ fun GlassButton(
     level: GlassLevel = GlassLevel.Elevated,
     content: @Composable RowScope.() -> Unit
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-
     GlassSurface(
         modifier = modifier
             .heightIn(min = 48.dp)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = enabled,
-                onClick = onClick
-            ),
+            .clickable(enabled = enabled, onClick = onClick),
         shape = AyriaDesignTokens.Corners.control,
         level = if (enabled) level else GlassLevel.Subtle
     ) {
-        if (pressed) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.radialGradient(
-                            listOf(
-                                AyriaDesignTokens.Colors.pearl.copy(alpha = 0.28f),
-                                AyriaDesignTokens.Colors.ion.copy(alpha = 0.13f),
-                                Color.Transparent
-                            ),
-                            center = Offset(0.25f, 0.12f)
-                        )
-                    )
-            )
-        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -273,9 +324,6 @@ fun GlassChip(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-
     Box(
         modifier = modifier.heightIn(min = 48.dp),
         contentAlignment = Alignment.Center
@@ -284,31 +332,10 @@ fun GlassChip(
             modifier = Modifier
                 .height(36.dp)
                 .clip(AyriaDesignTokens.Corners.pill)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    enabled = enabled,
-                    onClick = onClick
-                ),
+                .clickable(enabled = enabled, onClick = onClick),
             shape = AyriaDesignTokens.Corners.pill,
             level = if (selected && enabled) GlassLevel.Elevated else GlassLevel.Subtle
         ) {
-            if (pressed) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(
-                            Brush.radialGradient(
-                                listOf(
-                                    AyriaDesignTokens.Colors.pearl.copy(alpha = 0.24f),
-                                    AyriaDesignTokens.Colors.ion.copy(alpha = 0.10f),
-                                    Color.Transparent
-                                ),
-                                center = Offset(0.25f, 0.12f)
-                            )
-                        )
-                )
-            }
             Row(
                 modifier = Modifier.padding(horizontal = 14.dp),
                 horizontalArrangement = Arrangement.Center,
