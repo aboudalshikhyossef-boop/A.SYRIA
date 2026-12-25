@@ -965,9 +965,10 @@ internal fun AppBottomNavBar(
                     Icon(Icons.Filled.Security, contentDescription = null, tint = AyriaDesignTokens.Colors.pearl, modifier = Modifier.size(29.dp))
                 }
 
+                val dialWidth = maxWidth
                 displayedTabs.forEachIndexed { index, tab ->
                     val selected = index == selectedIndex
-                    val baseX = 14.dp + ((maxWidth - 28.dp - itemSize) / (displayedTabs.lastIndex.coerceAtLeast(1))) * index
+                    val baseX = 14.dp + ((dialWidth - 28.dp - itemSize) / (displayedTabs.lastIndex.coerceAtLeast(1))) * index
                     val arcLift = when (index) {
                         1, 3 -> 10.dp
                         2 -> 18.dp
