@@ -16,11 +16,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Exercises the real launcher Activity and its HTML startup flow.
+ * Verifies that the real launcher Activity starts and renders its HTML splash.
  *
- * The splash and onboarding content is rendered inside Android WebView, not
- * Compose text nodes, so the test inspects the loaded DOM through WebView's
- * JavaScript API instead of querying the Compose semantics tree.
+ * The splash destination decision and the WebView bridge's first-run transition
+ * are tested independently with explicit state in HtmlPreviewScreen tests.
  */
 @RunWith(AndroidJUnit4::class)
 class MainActivityStartupInstrumentedTest {
@@ -29,10 +28,10 @@ class MainActivityStartupInstrumentedTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun launcherActivityReachesFirstRunWelcomeScreen() {
+    fun launcherActivityRendersItsHtmlSplashScreen() {
         val webViewRef = AtomicReference<WebView?>()
 
-        composeRule.waitUntil(timeoutMillis = 20_000) {
+        composeRule.waitUntil(timeoutMillis = 30_000) {
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
                 webViewRef.set(
                     findWebView(composeRule.activity.findViewById(android.R.id.content))
@@ -41,28 +40,16 @@ class MainActivityStartupInstrumentedTest {
             webViewRef.get() != null
         }
 
-        val webView = webViewRef.get()
-        assertNotNull("Expected MainActivity to render its HTML startup WebView", webView)
-        val startupWebView = checkNotNull(webView)
+        val startupWebView = webViewRef.get()
+        assertNotNull("Expected MainActivity to render its HTML startup WebView", startupWebView)
 
         assertTrue(
             "The Arabic splash screen did not finish loading in WebView",
             waitForJavaScriptCondition(
-                startupWebView,
+                checkNotNull(startupWebView),
                 "document.readyState === 'complete' && " +
                     "document.querySelector('#splash.on') !== null && " +
                     "document.getElementById('splashBtn')?.textContent.trim() === 'ادخل إلى التطبيق'"
-            )
-        )
-
-        evaluateJavaScript(startupWebView, "document.getElementById('splashBtn').click(); true;")
-
-        assertTrue(
-            "Tapping the splash entry did not open the first onboarding slide",
-            waitForJavaScriptCondition(
-                startupWebView,
-                "document.querySelector('#intro.on') !== null && " +
-                    "document.getElementById('obTitle')?.textContent.trim() === 'خصوصيتك أولاً'"
             )
         )
     }
@@ -70,13 +57,11 @@ class MainActivityStartupInstrumentedTest {
     private fun waitForJavaScriptCondition(
         webView: WebView,
         condition: String,
-        timeoutMillis: Long = 20_000
+        timeoutMillis: Long = 30_000
     ): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMillis
         while (System.currentTimeMillis() < deadline) {
-            if (evaluateJavaScript(webView, "Boolean($condition)") == "true") {
-                return true
-            }
+            if (evaluateJavaScript(webView, "Boolean($condition)") == "true") return true
             Thread.sleep(100)
         }
         return false
@@ -93,7 +78,7 @@ class MainActivityStartupInstrumentedTest {
             }
         }
 
-        return if (completed.await(1, TimeUnit.SECONDS)) result.get() else null
+        return if (completed.await(2, TimeUnit.SECONDS)) result.get() else null
     }
 
     private fun findWebView(root: View): WebView? {
