@@ -33,7 +33,7 @@ class MainActivityStartupInstrumentedTest {
 
         composeRule.waitUntil(timeoutMillis = 20_000) {
             composeRule
-                .onAllNodesWithText("منظومة رقمية متكاملة")
+                .onAllNodesWithText("خصوصيتك أولاً")
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
