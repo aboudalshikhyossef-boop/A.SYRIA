@@ -193,17 +193,20 @@ fun HtmlPreviewScreen(
             addJavascriptInterface(
                 StartupJsBridge(
                     onEnter = {
-                        android.util.Log.i(
-                            "AsyriaSplashDiag",
-                            "onEnterFromSplash invoked (thread=${Thread.currentThread().name}, " +
-                                "isDataLoaded=${currentIsDataLoaded}, pageLoaded=$pageLoaded)"
-                        )
+                        // Diagnostic trace written onto the page itself so the
+                        // instrumented test can read it back through
+                        // evaluateJavascript (Logcat does not reach CI logs).
+                        // TODO(asyria-diag): remove once the splash flow is green.
+                        evaluateJavascript(
+                            "window.__asyriaDiag=(window.__asyriaDiag||[]).concat(['bridge-invoked loaded=" +
+                                "${currentIsDataLoaded} pageLoaded=$pageLoaded']);true;"
+                        ) { _ ->
+                            post {
+                                evaluateJavascript(
+                                    "window.__asyriaDiag=(window.__asyriaDiag||[]).concat(['post-ran loaded=" +
+                                        "${currentIsDataLoaded} onboarded=${currentOnboardingCompleted} pageLoaded=$pageLoaded']);true;"
+                                ) { _ ->
                         post {
-                            android.util.Log.i(
-                                "AsyriaSplashDiag",
-                                "onEnter post{} running (isDataLoaded=${currentIsDataLoaded}, " +
-                                    "onboardingCompleted=${currentOnboardingCompleted}, pageLoaded=$pageLoaded)"
-                            )
                             when (resolveSplashEntryDestination(currentIsDataLoaded, currentOnboardingCompleted)) {
                                 null -> pendingSplashEnter = true
                                 HtmlStartupDestination.DASHBOARD -> {
@@ -221,14 +224,20 @@ fun HtmlPreviewScreen(
                                     // the pending effect replays it once
                                     // pageLoaded is true.
                                     if (pageLoaded) {
-                                        android.util.Log.i("AsyriaSplashDiag", "bridge INTRO direct: evaluating go('intro')")
-                                        evaluateJavascript("go('intro')", null)
+                                        evaluateJavascript(
+                                            "(function(){var r;try{go('intro');r='introOn='+(document.querySelector('#intro.on')!==null)}catch(e){r='ERR:'+e}window.__asyriaDiag=(window.__asyriaDiag||[]).concat(['direct-go '+r]);return r})()"
+                                        ) { _ -> }
                                     } else {
-                                        android.util.Log.i("AsyriaSplashDiag", "bridge INTRO queued (page not loaded)")
+                                        evaluateJavascript(
+                                            "window.__asyriaDiag=(window.__asyriaDiag||[]).concat(['queued-no-page']);true;"
+                                        ) { _ -> }
                                         pendingSplashEnter = true
                                     }
                                 }
                                 HtmlStartupDestination.SPLASH -> Unit
+                            }
+                        }
+                                }
                             }
                         }
                     },
@@ -283,7 +292,6 @@ fun HtmlPreviewScreen(
                     }
                     view.evaluateJavascript(initScript, null)
                     pageLoaded = true
-                    android.util.Log.i("AsyriaSplashDiag", "onPageFinished: pageLoaded=true")
                 }
             }
 
@@ -301,11 +309,9 @@ fun HtmlPreviewScreen(
         // Keep a queued splash tap until both persisted routing state and the
         // WebView document are ready. Clearing it before pageLoaded becomes true
         // loses the tap and leaves a first-run user stranded on the splash screen.
-        android.util.Log.i(
-            "AsyriaSplashDiag",
-            "pending-effect run: pending=$pendingSplashEnter isDataLoaded=$isDataLoaded " +
-                "pageLoaded=$pageLoaded onboardingCompleted=$onboardingCompleted"
-        )
+        webView.evaluateJavascript(
+            "window.__asyriaDiag=(window.__asyriaDiag||[]).concat(['effect pending=$pendingSplashEnter loaded=$isDataLoaded pageLoaded=$pageLoaded']);true;"
+        ) { _ -> }
         if (pendingSplashEnter && isDataLoaded && pageLoaded) {
             when (resolveSplashEntryDestination(isDataLoaded, onboardingCompleted)) {
                 HtmlStartupDestination.DASHBOARD -> {
@@ -323,7 +329,9 @@ fun HtmlPreviewScreen(
                     webView.evaluateJavascript(
                         "typeof go === 'function' ? (go('intro'), document.querySelector('#intro.on') !== null ? 'ok' : 'pending') : 'pending'"
                     ) { result ->
-                        android.util.Log.i("AsyriaSplashDiag", "pending-effect go('intro') result=$result")
+                        webView.evaluateJavascript(
+                            "window.__asyriaDiag=(window.__asyriaDiag||[]).concat(['effect-go result=$result']);true;"
+                        ) { _ -> }
                         if (result == "\"ok\"") {
                             pendingSplashEnter = false
                         }
