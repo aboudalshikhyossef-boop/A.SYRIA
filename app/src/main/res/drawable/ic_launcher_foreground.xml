@@ -6,109 +6,48 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Deep glossy shadow beneath the liquid-glass triangular ribbon. -->
+    <!-- A.SYRIA shield: the HTML identity's double-line shield and liquid centre. -->
     <path
-        android:pathData="M54,10 C45,10 39,17 35,27 L13,76 C9,85 15,96 26,96 L82,96 C93,96 99,85 95,76 L73,27 C69,17 63,10 54,10 Z"
+        android:pathData="M54,8 L91,21 V48 C91,72 76,88 54,101 C32,88 17,72 17,48 V21 Z"
         android:fillColor="#FF020817"
-        android:fillAlpha="0.78"/>
-
-    <!-- Main continuous glass ribbon with a clean open centre. -->
+        android:fillAlpha="0.82"
+        android:strokeColor="#66FFFFFF"
+        android:strokeWidth="1.1" />
     <path
-        android:fillType="evenOdd"
-        android:pathData="M54,8 C44,8 38,16 34,26 L12,75 C7,87 14,98 27,98 L81,98 C94,98 101,87 96,75 L74,26 C70,16 64,8 54,8 Z M54,24 C59,24 62,29 65,36 L83,77 C86,83 82,90 75,90 L33,90 C26,90 22,83 25,77 L43,36 C46,29 49,24 54,24 Z">
+        android:pathData="M54,13 L85,24 V48 C85,68 72,82 54,93 C36,82 23,68 23,48 V24 Z"
+        android:fillType="evenOdd">
         <aapt:attr name="android:fillColor">
             <gradient
                 android:type="linear"
-                android:startX="21"
-                android:startY="11"
-                android:endX="91"
-                android:endY="98">
-                <item android:offset="0" android:color="#FFFFFFFF"/>
-                <item android:offset="0.16" android:color="#FFBDEEFF"/>
-                <item android:offset="0.34" android:color="#FF39C9F7"/>
-                <item android:offset="0.53" android:color="#FF154A9C"/>
-                <item android:offset="0.72" android:color="#FF081A45"/>
-                <item android:offset="0.88" android:color="#FF5DCEFF"/>
-                <item android:offset="1" android:color="#FFE7FAFF"/>
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- Left polished bevel. -->
-    <path
-        android:pathData="M53,13 C47,14 43,23 40,31 L18,77 C15,83 19,90 26,91 L34,91 L54,48 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:type="linear"
-                android:startX="18"
-                android:startY="20"
-                android:endX="54"
-                android:endY="91">
-                <item android:offset="0" android:color="#FFFFFFFF"/>
-                <item android:offset="0.26" android:color="#FF8DEBFF"/>
-                <item android:offset="0.56" android:color="#FF216FCE"/>
-                <item android:offset="1" android:color="#FF07183F"/>
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- Right polished bevel. -->
-    <path
-        android:pathData="M55,13 C61,14 65,23 68,31 L90,77 C93,83 89,90 82,91 L74,91 L54,48 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:type="linear"
-                android:startX="54"
-                android:startY="15"
-                android:endX="91"
+                android:startX="24"
+                android:startY="18"
+                android:endX="85"
                 android:endY="92">
-                <item android:offset="0" android:color="#FFF9FFFF"/>
-                <item android:offset="0.24" android:color="#FF83E4FF"/>
-                <item android:offset="0.53" android:color="#FF286FCE"/>
-                <item android:offset="0.82" android:color="#FF09265D"/>
-                <item android:offset="1" android:color="#FF040E2A"/>
+                <item android:offset="0" android:color="#FFFFFFFF" />
+                <item android:offset="0.18" android:color="#FFBFEFFF" />
+                <item android:offset="0.42" android:color="#FF35E0D0" />
+                <item android:offset="0.64" android:color="#FF2F6BFF" />
+                <item android:offset="0.88" android:color="#FF08163E" />
+                <item android:offset="1" android:color="#FF7AE7FF" />
             </gradient>
         </aapt:attr>
     </path>
-
-    <!-- Inner glass reflection and soft curved bridge. -->
     <path
-        android:pathData="M32,72 C43,66 65,66 76,72 L83,87 C83,88 80,89 77,89 L31,89 C28,89 25,88 25,87 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:type="linear"
-                android:startX="31"
-                android:startY="68"
-                android:endX="76"
-                android:endY="91">
-                <item android:offset="0" android:color="#FFEAFBFF"/>
-                <item android:offset="0.24" android:color="#FF65D8FF"/>
-                <item android:offset="0.58" android:color="#FF1554B2"/>
-                <item android:offset="1" android:color="#FF071B49"/>
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- Thin liquid highlights along both outer edges. -->
+        android:pathData="M54,26 L73,33 V48 C73,61 65,71 54,79 C43,71 35,61 35,48 V33 Z"
+        android:fillColor="#33030A22"
+        android:strokeColor="#99EEFAFF"
+        android:strokeWidth="1.2" />
     <path
-        android:pathData="M53,11 C45,13 41,23 37,32 L16,77"
-        android:fillColor="#00000000"
-        android:strokeColor="#FFF4FFFF"
-        android:strokeAlpha="0.88"
-        android:strokeWidth="1.15"
-        android:strokeLineCap="round"/>
-    <path
-        android:pathData="M55,11 C63,13 67,23 71,32 L92,77"
-        android:fillColor="#00000000"
-        android:strokeColor="#FFB9F1FF"
-        android:strokeAlpha="0.82"
-        android:strokeWidth="1.05"
-        android:strokeLineCap="round"/>
-    <path
-        android:pathData="M28,92 C41,95 67,95 80,92"
-        android:fillColor="#00000000"
-        android:strokeColor="#FFB9F5FF"
+        android:pathData="M54,34 L64,44 L54,54 L44,44 Z"
+        android:fillColor="#AA35E0D0"
+        android:strokeColor="#FFFFFFFF"
         android:strokeAlpha="0.78"
-        android:strokeWidth="0.85"
-        android:strokeLineCap="round"/>
+        android:strokeWidth="1.1" />
+    <path
+        android:pathData="M25,27 C36,20 45,17 54,17"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeAlpha="0.76"
+        android:strokeWidth="1.1"
+        android:strokeLineCap="round" />
 </vector>

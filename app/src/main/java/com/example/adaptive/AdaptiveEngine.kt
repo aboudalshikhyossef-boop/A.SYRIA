@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
+import java.time.LocalTime
 
 /**
  * Immutable snapshot of ALL dynamically-configurable UI properties.
@@ -16,6 +17,8 @@ data class UIConfig(
     val accentColor: String    = "cyan",      // cyan | amber | green | white | red | purple
     val primaryHex: String     = "",          // custom hex override e.g. "#FF5500" (overrides accentColor)
     val backgroundHex: String  = "",          // custom background hex e.g. "#0D1117"
+    val visualTheme: String    = "blue",      // blue | amber
+    val autoVisualTheme: Boolean = true,       // amber from 18:00 to 05:59, blue otherwise
 
     // ── Typography ───────────────────────────────────────────────────────────
     val fontSize: Float        = 14f,         // 10..24
@@ -40,7 +43,12 @@ data class UIConfig(
 
     // ── Clock Format ─────────────────────────────────────────────────────────
     val is12HourFormat: Boolean = false       // false = 24h (default), true = 12h AM/PM
-)
+) {
+    fun resolvedVisualTheme(time: LocalTime = LocalTime.now()): String {
+        if (!autoVisualTheme) return visualTheme
+        return if (time.hour >= 18 || time.hour < 6) "amber" else "blue"
+    }
+}
 
 /** Proposed UI change returned by FeedbackService before the user confirms. */
 data class UIChange(
@@ -74,6 +82,8 @@ class AdaptiveEngine(private val context: Context) {
             "accentColor"       to { v -> v in setOf("cyan", "amber", "green", "white", "red", "purple") },
             "primaryHex"        to { v -> v.isEmpty() || HEX_REGEX.matches(v) },
             "backgroundHex"     to { v -> v.isEmpty() || HEX_REGEX.matches(v) },
+            "visualTheme"       to { v -> v == "blue" || v == "amber" },
+            "autoVisualTheme"   to { v -> v == "true" || v == "false" },
             // Typography
             "fontSize"          to { v -> v.toFloatOrNull()?.let { it in 10f..24f } ?: false },
             "fontWeight"        to { v -> v in setOf("light", "normal", "bold") },
@@ -105,6 +115,8 @@ class AdaptiveEngine(private val context: Context) {
                     ?: defaults.primaryHex,
                 backgroundHex = config.backgroundHex.takeIf { it.isEmpty() || HEX_REGEX.matches(it) }
                     ?: defaults.backgroundHex,
+                visualTheme = config.visualTheme.takeIf { it == "blue" || it == "amber" }
+                    ?: defaults.visualTheme,
                 fontSize = config.fontSize.takeIf { it.isFinite() && it in 10f..24f }
                     ?: defaults.fontSize,
                 fontWeight = config.fontWeight.takeIf { it in setOf("light", "normal", "bold") }
@@ -134,6 +146,8 @@ class AdaptiveEngine(private val context: Context) {
                 "accentColor"       -> updated.copy(accentColor = change.value)
                 "primaryHex"        -> updated.copy(primaryHex = change.value)
                 "backgroundHex"     -> updated.copy(backgroundHex = change.value)
+                "visualTheme"       -> updated.copy(visualTheme = change.value)
+                "autoVisualTheme"   -> updated.copy(autoVisualTheme = change.value == "true")
                 "fontSize"          -> updated.copy(fontSize = change.value.toFloat())
                 "fontWeight"        -> updated.copy(fontWeight = change.value)
                 "cornerRadius"      -> updated.copy(cornerRadius = change.value.toInt())
@@ -169,6 +183,8 @@ class AdaptiveEngine(private val context: Context) {
                 accentColor       = o.optString("accentColor", "cyan"),
                 primaryHex        = o.optString("primaryHex", ""),
                 backgroundHex     = o.optString("backgroundHex", ""),
+                visualTheme       = o.optString("visualTheme", "blue"),
+                autoVisualTheme   = o.optBoolean("autoVisualTheme", true),
                 fontSize          = o.optDouble("fontSize", 14.0).toFloat(),
                 fontWeight        = o.optString("fontWeight", "normal"),
                 cornerRadius      = o.optInt("cornerRadius", 12),
@@ -190,6 +206,8 @@ class AdaptiveEngine(private val context: Context) {
             put("accentColor",       config.accentColor)
             put("primaryHex",        config.primaryHex)
             put("backgroundHex",     config.backgroundHex)
+            put("visualTheme",       config.visualTheme)
+            put("autoVisualTheme",   config.autoVisualTheme)
             put("fontSize",          config.fontSize)
             put("fontWeight",        config.fontWeight)
             put("cornerRadius",      config.cornerRadius)

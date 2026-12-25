@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import com.example.ui.theme.AmberZen
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.VoidBlack
+import com.example.ui.brand.AyriaColors
 import com.example.ui.viewmodel.DashboardViewModel
 
 @Composable
@@ -44,6 +45,7 @@ fun SettingsScreen(
 ) {
     val isAr by viewModel.isArabic.collectAsState()
     val appPinEnabled by viewModel.isAppPinEnabled.collectAsState()
+    val uiConfig by viewModel.uiConfig.collectAsState()
     val apiKey by viewModel.customApiKey.collectAsState()
     var tempApiKey by remember(apiKey) { mutableStateOf(apiKey) }
     var showGeminiKey by remember { mutableStateOf(false) }
@@ -222,6 +224,79 @@ fun SettingsScreen(
                     )
                 }
 
+                SettingsCard(
+                    title = if (isAr) "هوية الزجاج" else "GLASS IDENTITY",
+                    icon = Icons.Default.Palette,
+                    color = AyriaColors.teal,
+                    glowAlpha = edgeGlow
+                ) {
+                    Text(
+                        if (isAr) {
+                            "اختر اللون الأساسي أو اترك التبديل التلقائي ليغيّر الهوية عند السادسة مساءً."
+                        } else {
+                            "Choose the primary palette, or let the app switch identity at 6 PM."
+                        },
+                        color = AyriaColors.muted.copy(alpha = 0.72f),
+                        fontSize = 11.sp,
+                        lineHeight = 17.sp
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        ThemeChoice(
+                            label = if (isAr) "أزرق" else "BLUE",
+                            selected = !uiConfig.autoVisualTheme && uiConfig.visualTheme == "blue",
+                            color = Color(0xFF2F6BFF),
+                            onClick = {
+                                viewModel.setAutomaticVisualTheme(false)
+                                viewModel.setVisualTheme("blue")
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        ThemeChoice(
+                            label = if (isAr) "ذهبي" else "AMBER",
+                            selected = !uiConfig.autoVisualTheme && uiConfig.visualTheme == "amber",
+                            color = Color(0xFFE8892B),
+                            onClick = {
+                                viewModel.setAutomaticVisualTheme(false)
+                                viewModel.setVisualTheme("amber")
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                if (isAr) "تبديل تلقائي" else "AUTOMATIC SWITCH",
+                                color = AyriaColors.pearl,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                if (isAr) "أزرق نهارًا · ذهبي من 18:00 حتى 05:59" else "Blue by day · amber from 18:00 to 05:59",
+                                color = AyriaColors.muted.copy(alpha = 0.62f),
+                                fontSize = 9.sp
+                            )
+                        }
+                        Switch(
+                            checked = uiConfig.autoVisualTheme,
+                            onCheckedChange = viewModel::setAutomaticVisualTheme,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = AyriaColors.pearl,
+                                checkedTrackColor = AyriaColors.teal.copy(alpha = 0.52f),
+                                uncheckedThumbColor = AyriaColors.muted,
+                                uncheckedTrackColor = Color.White.copy(alpha = 0.10f)
+                            )
+                        )
+                    }
+                }
+
                 Spacer(Modifier.weight(1f))
                 Text(
                     "A.SYRIA  ·  QUIET CONTROL",
@@ -234,6 +309,29 @@ fun SettingsScreen(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ThemeChoice(
+    label: String,
+    selected: Boolean,
+    color: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (selected) color.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.045f))
+            .border(1.dp, if (selected) color.copy(alpha = 0.78f) else Color.White.copy(alpha = 0.12f), RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(Modifier.size(12.dp).background(color, CircleShape))
+        Text(label, color = if (selected) color else AyriaColors.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
     }
 }
 

@@ -11,18 +11,18 @@ import com.example.ui.brand.AyriaColors
 /** Shared visual tokens for the A.SYRIA Polar Frosted Glass language. */
 object AyriaDesignTokens {
     object Colors {
-        val abyss: Color = AyriaColors.abyss
-        val deep: Color = AyriaColors.deep
-        val ocean: Color = AyriaColors.ocean
-        val panel: Color = AyriaColors.panel
-        val teal: Color = AyriaColors.teal
-        val glacier: Color = AyriaColors.glacier
-        val ion: Color = AyriaColors.ion
-        val pearl: Color = AyriaColors.pearl
-        val muted: Color = AyriaColors.muted
-        val dim: Color = AyriaColors.dim
-        val line: Color = AyriaColors.line
-        val glass: Color = AyriaColors.glass
+        val abyss: Color get() = AyriaColors.abyss
+        val deep: Color get() = AyriaColors.deep
+        val ocean: Color get() = AyriaColors.ocean
+        val panel: Color get() = AyriaColors.panel
+        val teal: Color get() = AyriaColors.teal
+        val glacier: Color get() = AyriaColors.glacier
+        val ion: Color get() = AyriaColors.ion
+        val pearl: Color get() = AyriaColors.pearl
+        val muted: Color get() = AyriaColors.muted
+        val dim: Color get() = AyriaColors.dim
+        val line: Color get() = AyriaColors.line
+        val glass: Color get() = AyriaColors.glass
     }
 
     object Spacing {

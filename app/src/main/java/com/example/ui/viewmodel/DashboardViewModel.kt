@@ -289,6 +289,32 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
           adaptiveEngine.resetToDefaults()
       }
 
+      fun setVisualTheme(theme: String) {
+          adaptiveEngine.applyChanges(
+              listOf(
+                  UIChange(
+                      key = "visualTheme",
+                      value = theme,
+                      label = "Visual theme",
+                      preview = "Changes the glass palette"
+                  )
+              )
+          )
+      }
+
+      fun setAutomaticVisualTheme(enabled: Boolean) {
+          adaptiveEngine.applyChanges(
+              listOf(
+                  UIChange(
+                      key = "autoVisualTheme",
+                      value = enabled.toString(),
+                      label = "Automatic visual theme",
+                      preview = "Changes the palette at sunrise and evening"
+                  )
+              )
+          )
+      }
+
     fun setAcademyOpen(open: Boolean) { _isAcademyOpen.value = open }
 
     private val _savedAcademyModuleId = MutableStateFlow("")

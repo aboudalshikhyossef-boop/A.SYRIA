@@ -4,12 +4,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.adaptive.UIConfig
+import com.example.ui.brand.AyriaColors
+import java.time.LocalTime
+import kotlinx.coroutines.delay
 
 /** Safely parse a hex string like "#RRGGBB" or "#AARRGGBB" into a Color. */
 private fun parseHex(hex: String, fallback: Color): Color {
@@ -32,17 +40,29 @@ fun MyApplicationTheme(
     uiConfig: UIConfig = UIConfig(),
     content: @Composable () -> Unit,
 ) {
+    var clock by remember { mutableStateOf(LocalTime.now()) }
+    LaunchedEffect(uiConfig.autoVisualTheme) {
+        if (!uiConfig.autoVisualTheme) return@LaunchedEffect
+        while (true) {
+            clock = LocalTime.now()
+            delay(60_000L)
+        }
+    }
+
+    val resolvedVisualTheme = uiConfig.resolvedVisualTheme(clock)
+    AyriaColors.selectTheme(resolvedVisualTheme)
+
     val namedAccent: Color = when (uiConfig.accentColor) {
         "amber"  -> AmberZen
         "green"  -> Color(0xFF00FF88)
         "white"  -> Color(0xFFE0E0E0)
         "red"    -> Color(0xFFFF3D5A)
         "purple" -> Color(0xFFBB86FC)
-        else     -> CyberCyan
+        else     -> if (resolvedVisualTheme == "amber") AmberZen else CyberCyan
     }
 
     val accentColor   = parseHex(uiConfig.primaryHex, namedAccent)
-    val bgColor       = parseHex(uiConfig.backgroundHex, VoidBlack)
+    val bgColor       = parseHex(uiConfig.backgroundHex, AyriaColors.abyss)
 
     val colorScheme = darkColorScheme(
         primary       = accentColor,

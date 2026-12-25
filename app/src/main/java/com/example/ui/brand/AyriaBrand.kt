@@ -51,18 +51,69 @@ import androidx.compose.ui.unit.sp
 import com.asyria.v4.R
 
 internal object AyriaColors {
-    val abyss = Color(0xFF050A18)
-    val deep = Color(0xFF07152B)
-    val ocean = Color(0xFF0B2142)
-    val panel = Color(0xFF102A50)
-    val teal = Color(0xFF16C8F5)
-    val glacier = Color(0xFFB9E8FF)
-    val ion = Color(0xFF477DFF)
-    val pearl = Color(0xFFF1F7FF)
-    val muted = Color(0xFF9DB5D4)
-    val dim = Color(0xFF637D9F)
-    val line = Color(0x3D8EDFFF)
-    val glass = Color(0x1A65CFFF)
+    private data class Palette(
+        val abyss: Color,
+        val deep: Color,
+        val ocean: Color,
+        val panel: Color,
+        val teal: Color,
+        val glacier: Color,
+        val ion: Color,
+        val pearl: Color,
+        val muted: Color,
+        val dim: Color,
+        val line: Color,
+        val glass: Color
+    )
+
+    private val blue = Palette(
+        abyss = Color(0xFF070D2B),
+        deep = Color(0xFF0B1640),
+        ocean = Color(0xFF142258),
+        panel = Color(0xFF1D2C66),
+        teal = Color(0xFF35E0D0),
+        glacier = Color(0xFFD6EBFF),
+        ion = Color(0xFF2F6BFF),
+        pearl = Color(0xFFEEFAFF),
+        muted = Color(0xFF9FB8E3),
+        dim = Color(0xFF6B82B0),
+        line = Color(0x3D8EDFFF),
+        glass = Color(0x1A65CFFF)
+    )
+
+    private val amber = Palette(
+        abyss = Color(0xFF1A0D08),
+        deep = Color(0xFF2B140C),
+        ocean = Color(0xFF4A2112),
+        panel = Color(0xFF5E2C18),
+        teal = Color(0xFFFFD58A),
+        glacier = Color(0xFFFFE7C6),
+        ion = Color(0xFFE8892B),
+        pearl = Color(0xFFFFF3DC),
+        muted = Color(0xFFD9BB98),
+        dim = Color(0xFFA97958),
+        line = Color(0x4DAA6A3C),
+        glass = Color(0x2A9B5B2B)
+    )
+
+    @Volatile private var active = blue
+
+    fun selectTheme(theme: String) {
+        active = if (theme == "amber") amber else blue
+    }
+
+    val abyss get() = active.abyss
+    val deep get() = active.deep
+    val ocean get() = active.ocean
+    val panel get() = active.panel
+    val teal get() = active.teal
+    val glacier get() = active.glacier
+    val ion get() = active.ion
+    val pearl get() = active.pearl
+    val muted get() = active.muted
+    val dim get() = active.dim
+    val line get() = active.line
+    val glass get() = active.glass
 }
 
 // These bundled files are verified TrueType fonts. The old Cairo resources
@@ -102,9 +153,9 @@ internal fun AyriaAtmosphere(
             drawRect(
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        Color(0xFF081B38),
+                        AyriaColors.deep,
                         AyriaColors.abyss,
-                        Color(0xFF071229)
+                        AyriaColors.ocean.copy(alpha = 0.72f)
                     ),
                     start = Offset(0f, 0f),
                     end = Offset(size.width, size.height)
@@ -119,7 +170,7 @@ internal fun AyriaAtmosphere(
                 brush = Brush.radialGradient(
                     colors = listOf(
                         AyriaColors.teal.copy(alpha = 0.24f),
-                        Color(0xFF1C64C7).copy(alpha = 0.10f),
+                        AyriaColors.ion.copy(alpha = 0.10f),
                         Color.Transparent
                     ),
                     center = glowCenter,
@@ -613,27 +664,27 @@ private fun DrawScope.drawChromeRim(
     )
     val chrome = Brush.linearGradient(
         colorStops = arrayOf(
-            0.00f to Color(0xFF07122E),
-            0.10f to Color(0xFFEAFBFF),
-            0.20f to Color(0xFF5476BB),
-            0.34f to Color(0xFF02071C),
-            0.47f to Color(0xFFBFEFFF),
-            0.55f to Color(0xFFFFFFFF),
-            0.68f to Color(0xFF101D52),
-            0.82f to Color(0xFF020616),
-            0.94f to Color(0xFF8EEBFF),
-            1.00f to Color(0xFF172344)
+            0.00f to AyriaColors.deep,
+            0.10f to AyriaColors.pearl,
+            0.20f to AyriaColors.ion.copy(alpha = 0.72f),
+            0.34f to AyriaColors.abyss,
+            0.47f to AyriaColors.glacier,
+            0.55f to Color.White,
+            0.68f to AyriaColors.ocean,
+            0.82f to AyriaColors.abyss,
+            0.94f to AyriaColors.teal,
+            1.00f to AyriaColors.deep
         ),
         start = Offset(0f, topY),
         end = Offset(0f, bottomY)
     )
     val innerChrome = Brush.linearGradient(
         colorStops = arrayOf(
-            0.00f to Color(0xFF03071A),
-            0.28f to Color(0xFF182D70),
-            0.48f to Color(0xFF020719),
-            0.70f to Color(0xFF5BC8F8),
-            1.00f to Color(0xFF020A24)
+            0.00f to AyriaColors.abyss,
+            0.28f to AyriaColors.ocean,
+            0.48f to AyriaColors.abyss,
+            0.70f to AyriaColors.ion,
+            1.00f to AyriaColors.deep
         ),
         start = Offset(0f, topY),
         end = Offset(0f, bottomY)
@@ -641,13 +692,13 @@ private fun DrawScope.drawChromeRim(
 
     drawPath(
         path = path,
-        color = Color(0xFF009DFF),
+        color = AyriaColors.ion,
         alpha = alpha * (0.20f + shimmer * 0.035f),
         style = Stroke(width = thickness * 1.90f, cap = StrokeCap.Round, join = StrokeJoin.Round)
     )
     drawPath(
         path = path,
-        color = Color(0xFF010513),
+        color = AyriaColors.abyss,
         alpha = alpha,
         style = outer
     )
@@ -665,7 +716,7 @@ private fun DrawScope.drawChromeRim(
     )
     drawPath(
         path = path,
-        color = Color(0xFF54DFFF),
+        color = AyriaColors.teal,
         alpha = alpha * (0.18f + shimmer * 0.08f),
         style = Stroke(
             width = max(1.1.dp.toPx(), thickness * 0.035f),
@@ -728,11 +779,11 @@ internal fun AyriaPanoramaBackdrop(
         drawRect(
             brush = Brush.linearGradient(
                 colors = listOf(
-                    Color(0xFF060B1A),
-                    Color(0xFF0C1934),
-                    Color(0xFF07152F),
-                    Color(0xFF101F42),
-                    Color(0xFF050B1B)
+                    AyriaColors.abyss,
+                    AyriaColors.deep,
+                    AyriaColors.ocean,
+                    AyriaColors.panel,
+                    AyriaColors.abyss
                 ),
                 start = Offset(-cameraX, 0f),
                 end = Offset(worldWidth - cameraX, height)
@@ -748,8 +799,8 @@ internal fun AyriaPanoramaBackdrop(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0x553D79D8),
-                        Color(0x282B6CB8),
+                        AyriaColors.ion.copy(alpha = 0.33f),
+                        AyriaColors.teal.copy(alpha = 0.16f),
                         Color.Transparent
                     ),
                     center = center,
@@ -855,9 +906,9 @@ internal fun AyriaPanoramaBackdrop(
         drawRect(
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    Color(0x26010918),
+                    AyriaColors.abyss.copy(alpha = 0.15f),
                     Color.Transparent,
-                    Color(0x5C010817)
+                    AyriaColors.abyss.copy(alpha = 0.36f)
                 )
             )
         )
