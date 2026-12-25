@@ -1,27 +1,26 @@
 package com.example.worker
 
-  import android.app.NotificationChannel
-  import android.app.NotificationManager
-  import android.content.Context
-  import android.Manifest
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
 import android.content.pm.PackageManager
-  import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-  import androidx.work.CoroutineWorker
-  import androidx.work.WorkerParameters
-  import com.batoulapps.adhan.CalculationMethod
-  import com.batoulapps.adhan.Coordinates
-  import com.batoulapps.adhan.Madhab
-  import com.batoulapps.adhan.Prayer
-  import com.batoulapps.adhan.PrayerTimes
-  import com.batoulapps.adhan.data.DateComponents
-  import com.example.data.SovereignDataStore
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import com.batoulapps.adhan.Coordinates
+import com.batoulapps.adhan.Prayer
+import com.batoulapps.adhan.PrayerTimes
+import com.batoulapps.adhan.data.DateComponents
 import com.example.adaptive.AdaptiveEngine
-  import com.example.data.remote.GeminiRepository
-  import kotlinx.coroutines.CancellationException
+import com.example.data.SovereignDataStore
+import com.example.data.remote.GeminiRepository
+import com.example.prayer.PrayerCalculation
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
-  import java.util.Calendar
-  import java.util.Date
+import java.util.Calendar
+import java.util.Date
 
   class NotificationWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
@@ -207,7 +206,7 @@ import kotlinx.coroutines.flow.first
           val today = PrayerTimes(
               coordinates,
               DateComponents.from(now),
-              CalculationMethod.UMM_AL_QURA.parameters.also { it.madhab = Madhab.SHAFI }
+              PrayerCalculation.parameters()
           )
           val tomorrowCalendar = Calendar.getInstance().apply {
               time = now
@@ -216,7 +215,7 @@ import kotlinx.coroutines.flow.first
           val tomorrow = PrayerTimes(
               coordinates,
               DateComponents.from(tomorrowCalendar.time),
-              CalculationMethod.UMM_AL_QURA.parameters.also { it.madhab = Madhab.SHAFI }
+              PrayerCalculation.parameters()
           )
 
           // Sunrise is not one of the five obligatory prayers and is excluded.

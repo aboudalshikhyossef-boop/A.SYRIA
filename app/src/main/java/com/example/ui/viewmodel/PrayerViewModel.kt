@@ -3,13 +3,12 @@ package com.example.ui.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.batoulapps.adhan.CalculationMethod
 import com.batoulapps.adhan.Coordinates
-import com.batoulapps.adhan.Madhab
 import com.batoulapps.adhan.Prayer
 import com.batoulapps.adhan.PrayerTimes
 import com.batoulapps.adhan.data.DateComponents
 import com.example.data.location.NetworkLocationRepository
+import com.example.prayer.PrayerCalculation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -214,10 +213,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
             return cached
         }
 
-        val parameters = CalculationMethod.UMM_AL_QURA.parameters.also {
-            it.madhab = Madhab.SHAFI
-        }
-        return PrayerTimes(coordinates, DateComponents.from(now), parameters).also { result ->
+        return PrayerTimes(coordinates, DateComponents.from(now), PrayerCalculation.parameters()).also { result ->
             cachedPrayerTimes = result
             cachedPrayerDateKey = dateKey
             cachedLatitude = coordinates.latitude
@@ -238,10 +234,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
             time = now
             add(Calendar.DAY_OF_YEAR, 1)
         }.time
-        val parameters = CalculationMethod.UMM_AL_QURA.parameters.also {
-            it.madhab = Madhab.SHAFI
-        }
-        return PrayerTimes(coordinates, DateComponents.from(tomorrow), parameters).fajr.also { fajr ->
+        return PrayerTimes(coordinates, DateComponents.from(tomorrow), PrayerCalculation.parameters()).fajr.also { fajr ->
             cachedTomorrowFajr = fajr
             cachedTomorrowDateKey = todayKey
         }
