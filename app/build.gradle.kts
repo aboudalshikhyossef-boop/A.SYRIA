@@ -14,7 +14,9 @@ android {
   defaultConfig {
     applicationId = "com.asyria.v4"
     minSdk = 26
-    targetSdk = 34
+    // Android 15 behavior is enabled deliberately after making the edge-to-edge
+    // layout and system navigation compatible. Android 13–16 remain supported.
+    targetSdk = 35
     versionCode = 5
     versionName = "5.0.0"
 
@@ -88,8 +90,6 @@ dependencies {
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.ui.graphics)
   implementation(libs.androidx.compose.ui.tooling.preview)
-  implementation("com.google.mlkit:language-id:17.0.5")
-  implementation("com.airbnb.android:lottie-compose:6.4.0")
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.datastore.preferences)
   implementation(libs.androidx.work.runtime.ktx)

@@ -231,7 +231,7 @@ fun DashboardScreen(
                     )
                     DashboardGlassAction(
                         icon = Icons.Rounded.Wifi,
-                        title = if (isAr) "عنوان IP" else "Network IP",
+                        title = if (isAr) "عنوان الشبكة المحلي" else "Local network IP",
                         subtitle = ipAddress.ifBlank { if (isAr) "بانتظار الشبكة" else "Waiting for network" },
                         accent = accent,
                         modifier = Modifier.weight(1f).height(126.dp),

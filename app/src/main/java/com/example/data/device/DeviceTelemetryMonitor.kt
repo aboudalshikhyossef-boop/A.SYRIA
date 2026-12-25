@@ -13,7 +13,6 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import androidx.core.content.ContextCompat
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,11 +20,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.net.Inet4Address
 import java.net.NetworkInterface
-import java.util.concurrent.TimeUnit
 
 /**
  * Owns device-level telemetry resources and exposes immutable state to the UI layer.
@@ -46,14 +42,6 @@ internal class DeviceTelemetryMonitor(
 
     private val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private val magnetometer = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
-
-    private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
-        .writeTimeout(8, TimeUnit.SECONDS)
-        .callTimeout(12, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(true)
-        .build()
 
     private val _roll = MutableStateFlow(0f)
     val roll: StateFlow<Float> = _roll.asStateFlow()
@@ -104,13 +92,9 @@ internal class DeviceTelemetryMonitor(
         monitorConnectivity()
 
         scope.launch {
-            try {
-                _ipAddress.value = withContext(Dispatchers.IO) { fetchPublicIp() }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                _ipAddress.value = extractLocalIp()
-            }
+            // Showing the local interface address is enough for diagnostics and
+            // avoids an unnecessary third-party request for the public IP.
+            _ipAddress.value = withContext(Dispatchers.IO) { extractLocalIp() }
         }
     }
 
@@ -270,25 +254,6 @@ internal class DeviceTelemetryMonitor(
             connectivityCallback = null
             _connectionType.value = "Unknown"
             _hasInternetConnection.value = false
-        }
-    }
-
-    private fun fetchPublicIp(): String {
-        val request = Request.Builder()
-            .url("https://api64.ipify.org")
-            .get()
-            .build()
-
-        return try {
-            httpClient.newCall(request).execute().use { response ->
-                if (response.isSuccessful) {
-                    response.body?.string()?.trim()?.takeIf(::isValidIpAddress)
-                } else {
-                    null
-                }
-            } ?: extractLocalIp()
-        } catch (_: Exception) {
-            extractLocalIp()
         }
     }
 
