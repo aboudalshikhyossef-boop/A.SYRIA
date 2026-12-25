@@ -22,14 +22,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -73,10 +71,8 @@ import com.example.adaptive.AdaptiveContentFrame
 import com.example.adaptive.LocalWindowAdaptiveInfo
 import com.example.adaptive.ProvideWindowAdaptiveLayout
 import com.example.ui.screens.*
-import com.example.ui.brand.AyriaArabicFont
 import com.example.ui.brand.AyriaPanoramaBackdrop
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -794,7 +790,6 @@ private fun NavTab.icon() = when (key) {
     "library" -> Icons.Rounded.AutoStories
     else -> Icons.Rounded.Settings
 }
-
 private fun NavTab.icon(selected: Boolean) = when (key) {
     "home" -> if (selected) Icons.Filled.Home else Icons.Outlined.Home
     "academy" -> if (selected) Icons.Filled.School else Icons.Outlined.School
@@ -861,75 +856,19 @@ internal fun AppBottomNavBar(
 ) {
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
-    val selectedIndex = appNavigationTabs.indexOfFirst { it.key == activeTab }.coerceAtLeast(0)
-    val capsuleShape = RoundedCornerShape(38.dp)
-    val actionWidth = 62.dp
-    val horizontalInset = 6.dp
+    val displayedTabs = if (isArabic) appNavigationTabs.reversed() else appNavigationTabs
+    val selectedIndex = displayedTabs.indexOfFirst { it.key == activeTab }.coerceAtLeast(0)
+    val dialShape = RoundedCornerShape(42.dp)
+    val itemSize = 58.dp
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         BoxWithConstraints(
             modifier = modifier
                 .widthIn(max = 440.dp)
-                .height(76.dp)
-                .shadow(22.dp, capsuleShape, clip = false)
-                .clip(capsuleShape)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            AyriaDesignTokens.Colors.ocean.copy(alpha = 0.88f),
-                            AyriaDesignTokens.Colors.deep.copy(alpha = 0.95f),
-                            AyriaDesignTokens.Colors.abyss.copy(alpha = 0.92f)
-                        )
-                    )
-                )
-                .border(
-                    1.dp,
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.34f),
-                            AyriaDesignTokens.Colors.glacier.copy(alpha = 0.18f),
-                            Color.White.copy(alpha = 0.07f)
-                        )
-                    ),
-                    capsuleShape
-                )
+                .height(158.dp)
+                .shadow(24.dp, dialShape, clip = false)
+                .clip(dialShape)
         ) {
-            val availableWidth = maxWidth - horizontalInset * 2f
-            val slotWidth = ((availableWidth - actionWidth) / 5f).coerceAtLeast(1.dp)
-            val leftGroupCount = if (isArabic) 2 else 3
-            val physicalSlot = if (isArabic) 4 - selectedIndex else selectedIndex
-            val centerX = if (physicalSlot < leftGroupCount) {
-                slotWidth * (physicalSlot.toFloat() + 0.5f)
-            } else {
-                slotWidth * leftGroupCount.toFloat() + actionWidth + slotWidth * (physicalSlot - leftGroupCount + 0.5f)
-            }
-            val indicatorWidth = (slotWidth * 1.78f).coerceIn(72.dp, 104.dp)
-            val targetOffsetPx = with(density) { (centerX - indicatorWidth / 2f).toPx() }
-            val indicatorOffset = remember { Animatable(targetOffsetPx) }
-            val indicatorScale = remember { Animatable(1f) }
-            var indicatorPlaced by remember { mutableStateOf(false) }
-
-            LaunchedEffect(activeTab, targetOffsetPx) {
-                if (!indicatorPlaced) {
-                    indicatorOffset.snapTo(targetOffsetPx)
-                    indicatorPlaced = true
-                } else {
-                    kotlinx.coroutines.coroutineScope {
-                        launch {
-                            indicatorOffset.animateTo(
-                                targetOffsetPx,
-                                spring(dampingRatio = 0.78f, stiffness = 480f)
-                            )
-                        }
-                        launch {
-                            indicatorScale.snapTo(0.94f)
-                            indicatorScale.animateTo(1.08f, spring(dampingRatio = 0.55f, stiffness = 420f))
-                            indicatorScale.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 520f))
-                        }
-                    }
-                }
-            }
-
             val pulse = rememberInfiniteTransition(label = "shield_pulse")
             val ringScale by pulse.animateFloat(
                 initialValue = 0.88f, targetValue = 1.15f,
@@ -942,22 +881,24 @@ internal fun AppBottomNavBar(
                 label = "shield_ring_alpha"
             )
 
-            Box(Modifier.fillMaxSize().padding(horizontal = horizontalInset, vertical = 6.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(AyriaDesignTokens.Colors.abyss.copy(alpha = 0.18f))
+            ) {
+                // Large astrolabe-like glass disc from the HTML identity. Only its
+                // upper section is visible, creating the liquid lens depth.
                 Box(
                     modifier = Modifier
-                        .offset { IntOffset(indicatorOffset.value.roundToInt(), 0) }
-                        .width(indicatorWidth)
-                        .height(64.dp)
-                        .align(Alignment.CenterStart)
-                        .graphicsLayer { scaleX = indicatorScale.value; scaleY = 1f }
-                        .shadow(8.dp, RoundedCornerShape(30.dp), clip = false)
-                        .clip(RoundedCornerShape(30.dp))
+                        .size(440.dp)
+                        .align(Alignment.TopCenter)
+                        .clip(CircleShape)
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    AyriaDesignTokens.Colors.glacier.copy(alpha = 0.66f),
-                                    AyriaDesignTokens.Colors.ion.copy(alpha = 0.40f),
-                                    AyriaDesignTokens.Colors.deep.copy(alpha = 0.20f)
+                                    AyriaDesignTokens.Colors.ocean.copy(alpha = 0.88f),
+                                    AyriaDesignTokens.Colors.deep.copy(alpha = 0.96f),
+                                    AyriaDesignTokens.Colors.abyss.copy(alpha = 0.98f)
                                 )
                             )
                         )
@@ -965,62 +906,54 @@ internal fun AppBottomNavBar(
                             1.dp,
                             Brush.verticalGradient(
                                 listOf(
-                                    Color.White.copy(alpha = 0.52f),
-                                    AyriaDesignTokens.Colors.glacier.copy(alpha = 0.24f),
-                                    Color.White.copy(alpha = 0.08f)
+                                    Color.White.copy(alpha = 0.36f),
+                                    AyriaDesignTokens.Colors.glacier.copy(alpha = 0.16f),
+                                    Color.White.copy(alpha = 0.04f)
                                 )
                             ),
-                            RoundedCornerShape(30.dp)
+                            CircleShape
                         )
                 )
 
-                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                    val leftTabs = if (isArabic) appNavigationTabs.drop(3).reversed() else appNavigationTabs.take(3)
-                    val rightTabs = if (isArabic) appNavigationTabs.take(3).reversed() else appNavigationTabs.drop(3)
-
-                    Row(
-                        Modifier.weight(leftTabs.size.toFloat()).fillMaxHeight(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        leftTabs.forEach { tab ->
-                            GlassNavigationItem(
-                                tab, isArabic, activeTab == tab.key,
-                                Modifier.weight(1f).fillMaxHeight()
-                            ) {
-                                if (activeTab != tab.key) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onTabSelected(tab.key)
-                                }
-                            }
+                // The water lens remains the central security action.
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 8.dp)
+                        .size(68.dp)
+                        .semantics {
+                            contentDescription = if (isArabic) "فحص المصادر والحماية" else "Security scan"
                         }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .width(actionWidth)
-                            .fillMaxHeight()
-                            .semantics {
-                                contentDescription = if (isArabic) "فحص المصادر والحماية" else "Security scan"
-                            }
-                            .clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onOpenScanner()
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            Modifier.size(62.dp).background(
-                                Brush.radialGradient(
-                                    listOf(
-                                        AyriaDesignTokens.Colors.teal.copy(alpha = 0.28f),
-                                        AyriaDesignTokens.Colors.ion.copy(alpha = 0.10f),
-                                        Color.Transparent
-                                    )
-                                ),
-                                CircleShape
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onOpenScanner()
+                        }
+                        .shadow(14.dp, CircleShape, clip = false)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                listOf(
+                                    AyriaDesignTokens.Colors.pearl.copy(alpha = 0.84f),
+                                    AyriaDesignTokens.Colors.teal.copy(alpha = 0.56f),
+                                    AyriaDesignTokens.Colors.ion.copy(alpha = 0.60f),
+                                    AyriaDesignTokens.Colors.deep.copy(alpha = 0.88f)
+                                )
                             )
                         )
-                        Canvas(Modifier.size(60.dp).graphicsLayer {
+                        .border(
+                            1.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.84f),
+                                    AyriaDesignTokens.Colors.glacier.copy(alpha = 0.25f),
+                                    Color.White.copy(alpha = 0.10f)
+                                )
+                            ),
+                            CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(Modifier.size(76.dp).graphicsLayer {
                             scaleX = ringScale; scaleY = ringScale; alpha = ringAlpha
                         }) {
                             drawCircle(
@@ -1029,82 +962,84 @@ internal fun AppBottomNavBar(
                                 style = Stroke(width = 1.2.dp.toPx(), cap = StrokeCap.Round)
                             )
                         }
-                        Box(
-                            Modifier
-                                .size(48.dp)
-                                .shadow(12.dp, CircleShape, clip = false)
-                                .clip(CircleShape)
-                                .background(Brush.linearGradient(listOf(Color(0xFF8DEBFF), Color(0xFF2D9BC9), Color(0xFF164F83))))
-                                .border(
-                                    1.dp,
-                                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.80f), Color.White.copy(alpha = 0.16f))),
-                                    CircleShape
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Filled.Security, contentDescription = null, tint = Color(0xFFF3FCFF), modifier = Modifier.size(27.dp))
-                        }
+                    Icon(Icons.Filled.Security, contentDescription = null, tint = AyriaDesignTokens.Colors.pearl, modifier = Modifier.size(29.dp))
+                }
+
+                displayedTabs.forEachIndexed { index, tab ->
+                    val selected = index == selectedIndex
+                    val baseX = 14.dp + ((maxWidth - 28.dp - itemSize) / (displayedTabs.lastIndex.coerceAtLeast(1))) * index
+                    val arcLift = when (index) {
+                        1, 3 -> 10.dp
+                        2 -> 18.dp
+                        else -> 0.dp
                     }
 
-                    Row(
-                        Modifier.weight(rightTabs.size.toFloat()).fillMaxHeight(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        rightTabs.forEach { tab ->
-                            GlassNavigationItem(
-                                tab, isArabic, activeTab == tab.key,
-                                Modifier.weight(1f).fillMaxHeight()
-                            ) {
-                                if (activeTab != tab.key) {
+                    Box(
+                        modifier = Modifier
+                            .offset {
+                                IntOffset(
+                                    with(density) { baseX.toPx().roundToInt() },
+                                    with(density) { (100.dp - arcLift).toPx().roundToInt() }
+                                )
+                            }
+                            .size(itemSize)
+                            .graphicsLayer {
+                                val scale = if (selected) 1.14f else 0.92f
+                                scaleX = scale
+                                scaleY = scale
+                            }
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = tab.label(isArabic)
+                                this.selected = selected
+                            }
+                            .clip(CircleShape)
+                            .clickable {
+                                if (!selected) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onTabSelected(tab.key)
                                 }
                             }
-                        }
+                            .background(
+                                if (selected) {
+                                    Brush.radialGradient(
+                                        listOf(
+                                            AyriaDesignTokens.Colors.pearl.copy(alpha = 0.42f),
+                                            AyriaDesignTokens.Colors.ion.copy(alpha = 0.32f),
+                                            AyriaDesignTokens.Colors.deep.copy(alpha = 0.42f)
+                                        )
+                                    )
+                                } else {
+                                    Brush.radialGradient(
+                                        listOf(
+                                            AyriaDesignTokens.Colors.pearl.copy(alpha = 0.13f),
+                                            AyriaDesignTokens.Colors.deep.copy(alpha = 0.24f)
+                                        )
+                                    )
+                                }
+                            )
+                            .border(
+                                1.dp,
+                                if (selected) {
+                                    AyriaDesignTokens.Colors.pearl.copy(alpha = 0.52f)
+                                } else {
+                                    AyriaDesignTokens.Colors.glacier.copy(alpha = 0.18f)
+                                },
+                                CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = tab.icon(selected),
+                            contentDescription = null,
+                            tint = if (selected) {
+                                AyriaDesignTokens.Colors.pearl
+                            } else {
+                                AyriaDesignTokens.Colors.glacier.copy(alpha = 0.74f)
+                            },
+                            modifier = Modifier.size(if (selected) 24.dp else 22.dp)
+                        )
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun GlassNavigationItem(
-    tab: NavTab,
-    isArabic: Boolean,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val label = tab.label(isArabic)
-    CompositionLocalProvider(LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-        Row(
-            modifier = modifier
-                .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-                .semantics(mergeDescendants = true) {
-                    contentDescription = label
-                    this.selected = selected
-                }
-                .padding(horizontal = 2.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = tab.icon(selected),
-                contentDescription = null,
-                tint = if (selected) Color(0xFFF0FCFF) else Color(0xFFB7D0E2).copy(alpha = 0.76f),
-                modifier = Modifier.size(if (selected) 21.dp else 23.dp)
-            )
-            if (selected) {
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = label,
-                    color = Color(0xFFF0FCFF),
-                    fontFamily = AyriaArabicFont,
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1
-                )
             }
         }
     }
