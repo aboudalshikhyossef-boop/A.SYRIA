@@ -169,13 +169,13 @@ import kotlinx.coroutines.flow.first
               val securityChannel = NotificationChannel(
                   CHANNEL_SECURITY,
                   "نصائح أمنية",
-                  NotificationManager.IMPORTANCE_HIGH
+              NotificationManager.IMPORTANCE_DEFAULT
               ).apply {
                   description = "نصائح أمنية عامة مدعومة بالذكاء الاصطناعي"
-                  enableVibration(true)
-                  vibrationPattern = longArrayOf(0, 300, 100, 300, 100, 500)
-                  enableLights(true)
-                  lightColor = android.graphics.Color.RED
+              // Security tips are informational, not emergency alerts. Keep them
+              // visible without creating a disruptive vibration/light pattern.
+              enableVibration(false)
+              enableLights(false)
                   val soundUri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
                   setSound(soundUri, android.media.AudioAttributes.Builder()
                       .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
@@ -340,4 +340,3 @@ import kotlinx.coroutines.flow.first
           runCatching { notificationManager.notify(id, builder.build()) }
       }
   }
-  

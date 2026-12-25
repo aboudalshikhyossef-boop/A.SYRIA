@@ -53,7 +53,11 @@ class SovereignDataStore(private val context: Context) {
     val operatorName: Flow<String>  = context.dataStore.data.map { it[OPERATOR_NAME]  ?: "Sovereign_Operator" }
     val neuralRole: Flow<String>    = context.dataStore.data.map { it[NEURAL_ROLE]    ?: "Sovereign Node v5" }
     val geminiApiKey: Flow<String> = context.dataStore.data.map {
-        SovereigntyCipher.decryptSecret(it[GEMINI_API_KEY])
+        // A Keystore key can be unavailable after a device restore or a secure-lock
+        // reset. Treat that state as "not configured" instead of crashing every
+        // collector of the settings flow; the user can enter the key again.
+        runCatching { SovereigntyCipher.decryptSecret(it[GEMINI_API_KEY]) }
+            .getOrDefault("")
     }
     val projectName: Flow<String>   = context.dataStore.data.map { it[PROJECT_NAME]   ?: "" }
     val projectId: Flow<String>     = context.dataStore.data.map { it[PROJECT_ID]     ?: "" }

@@ -14,7 +14,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.compose.animation.*
@@ -109,11 +108,8 @@ class MainActivity : FragmentActivity() {
         private var workManagerInitialized = false
     }
 
-    /**
-     * Keep the Android status bar visible and transparent while hiding only
-     * the OS navigation bar. The app's own glass navigation remains available.
-     */
-    private fun applyImmersiveNavigationMode() {
+    /** Keep system bars transparent while preserving native Android navigation. */
+    private fun applySystemBarAppearance() {
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -123,19 +119,17 @@ class MainActivity : FragmentActivity() {
         WindowInsetsControllerCompat(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsetsCompat.Type.navigationBars())
         }
     }
 
     override fun onResume() {
         super.onResume()
-        applyImmersiveNavigationMode()
+        applySystemBarAppearance()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) window.decorView.post { applyImmersiveNavigationMode() }
+        if (hasFocus) window.decorView.post { applySystemBarAppearance() }
     }
 
     private var pendingCredentialSuccess: (() -> Unit)? = null
@@ -385,7 +379,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        applyImmersiveNavigationMode()
+        applySystemBarAppearance()
 
         android.util.Log.i("A.SYRIA.Startup", "MainActivity.onCreate started on API ${Build.VERSION.SDK_INT}")
 
