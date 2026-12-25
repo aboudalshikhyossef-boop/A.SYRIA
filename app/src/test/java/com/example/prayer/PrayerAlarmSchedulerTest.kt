@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
+import com.batoulapps.adhan.Prayer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -134,6 +135,58 @@ class PrayerAlarmSchedulerTest {
         val intent = PrayerAlarmScheduler.buildExactAlarmSettingsIntent(context)
         assertEquals(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, intent.action)
         assertEquals("package:${context.packageName}", intent.dataString)
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun respectsPerPrayerEnableAndDisablePreferences() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        val nowMillis = Calendar.getInstance().apply {
+            set(2026, Calendar.MAY, 15, 0, 5, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        PrayerAlarmScheduler.setPrayerNotificationEnabled(context, Prayer.FAJR, false)
+        PrayerAlarmScheduler.setPrayerNotificationEnabled(context, Prayer.MAGHRIB, false)
+        PrayerAlarmScheduler.scheduleUpcoming(context, nowMillis)
+
+        val scheduledPrayers = shadowAlarmManager.scheduledAlarms.mapNotNull { alarm ->
+            alarm.operation?.let { shadowOf(it).savedIntent.getStringExtra(PrayerAlarmScheduler.EXTRA_PRAYER) }
+        }
+        assertTrue(scheduledPrayers.isNotEmpty())
+        assertFalse("Muted FAJR must not be scheduled", Prayer.FAJR.name in scheduledPrayers)
+        assertFalse("Muted MAGHRIB must not be scheduled", Prayer.MAGHRIB.name in scheduledPrayers)
+        assertTrue(Prayer.DHUHR.name in scheduledPrayers)
+        assertTrue(Prayer.ASR.name in scheduledPrayers)
+        assertTrue(Prayer.ISHA.name in scheduledPrayers)
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun schedulesAndClearsPrePrayerRemindersWhenLeadMinutesConfigured() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        val nowMillis = Calendar.getInstance().apply {
+            set(2026, Calendar.MAY, 15, 0, 5, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        PrayerAlarmScheduler.scheduleUpcoming(context, nowMillis)
+        val baseCount = shadowAlarmManager.scheduledAlarms.size
+
+        PrayerAlarmScheduler.setReminderLeadMinutes(context, 10)
+        PrayerAlarmScheduler.scheduleUpcoming(context, nowMillis)
+        val withReminders = shadowAlarmManager.scheduledAlarms
+        assertEquals("Each prayer should gain one 10-min pre-prayer reminder", baseCount * 2, withReminders.size)
+        val leadValues = withReminders.mapNotNull { alarm ->
+            alarm.operation?.let {
+                shadowOf(it).savedIntent.getIntExtra(PrayerAlarmScheduler.EXTRA_REMINDER_LEAD_MINUTES, -1)
+            }
+        }
+        assertEquals(baseCount, leadValues.count { it == 10 })
+
+        PrayerAlarmScheduler.setReminderLeadMinutes(context, 0)
+        PrayerAlarmScheduler.scheduleUpcoming(context, nowMillis)
+        assertEquals(baseCount, shadowAlarmManager.scheduledAlarms.size)
     }
 
     private fun isExactAlarm(alarm: ShadowAlarmManager.ScheduledAlarm): Boolean {

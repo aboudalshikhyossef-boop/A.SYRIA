@@ -104,6 +104,7 @@ fun HtmlPreviewScreen(
     startOnIntro: Boolean = false,
     isDataLoaded: Boolean = true,
     onboardingCompleted: Boolean = false,
+    isArabic: Boolean = true,
     onOnboardingCompleted: () -> Unit = {},
     onEnterDashboard: () -> Unit = {}
 ) {
@@ -112,6 +113,7 @@ fun HtmlPreviewScreen(
 
     val currentIsDataLoaded by rememberUpdatedState(isDataLoaded)
     val currentOnboardingCompleted by rememberUpdatedState(onboardingCompleted)
+    val currentIsArabic by rememberUpdatedState(isArabic)
     val currentOnOnboardingCompleted by rememberUpdatedState(onOnboardingCompleted)
     val currentOnEnterDashboard by rememberUpdatedState(onEnterDashboard)
 
@@ -249,15 +251,25 @@ fun HtmlPreviewScreen(
                     super.onPageFinished(view, url)
                     ViewCompat.requestApplyInsets(view)
                     applyInsetsToPage(view)
-                    view.evaluateJavascript(HtmlThemePrefs.applyThemeJs(HtmlThemePrefs.isAmber(context)), null)
-                    if (startOnIntro) {
-                        view.evaluateJavascript("go('intro')", null)
+                    val initScript = buildString {
+                        append(HtmlThemePrefs.applyThemeJs(HtmlThemePrefs.isAmber(context)))
+                        append("window.__setLocale && window.__setLocale($currentIsArabic);")
+                        if (startOnIntro) {
+                            append("go('intro');")
+                        }
                     }
+                    view.evaluateJavascript(initScript, null)
                     pageLoaded = true
                 }
             }
 
             loadUrl(PREVIEW_START_URL)
+        }
+    }
+
+    LaunchedEffect(pageLoaded, isArabic) {
+        if (pageLoaded) {
+            webView.evaluateJavascript("window.__setLocale && window.__setLocale($isArabic);", null)
         }
     }
 

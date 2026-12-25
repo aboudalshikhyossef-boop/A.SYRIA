@@ -1,5 +1,8 @@
 package com.example
 
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -22,6 +25,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.ui.screens.HtmlAboutScreen
 import com.example.ui.screens.HtmlPreviewScreen
 import com.example.ui.theme.MyApplicationTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -33,7 +38,7 @@ class AyriaDesignPreviewScreenshotTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     @Test
-    fun htmlPreviewScreenMountsInTheme() {
+    fun htmlPreviewScreenMountsVisibleInTheme() {
         composeRule.setContent {
             MyApplicationTheme(darkTheme = true, dynamicColor = false) {
                 HtmlPreviewScreen(
@@ -45,10 +50,17 @@ class AyriaDesignPreviewScreenshotTest {
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("html_preview_webview").assertIsDisplayed()
+        val webView = findWebView(composeRule.activity.findViewById(android.R.id.content))
+        assertNotNull("Expected HtmlPreviewScreen WebView", webView)
+        assertEquals(
+            "Startup splash/intro WebView must remain visible initially",
+            View.VISIBLE,
+            webView!!.visibility
+        )
     }
 
     @Test
-    fun htmlAboutScreenHandlesBackPress() {
+    fun htmlAboutScreenHandlesBackPressAndHidesSplashBeforePageInjection() {
         var backInvoked = false
         composeRule.setContent {
             MyApplicationTheme(darkTheme = true, dynamicColor = false) {
@@ -96,6 +108,16 @@ class AyriaDesignPreviewScreenshotTest {
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("nav-state-home").assertExists()
+    }
+
+    private fun findWebView(root: View): WebView? {
+        if (root is WebView) return root
+        if (root is ViewGroup) {
+            for (i in 0 until root.childCount) {
+                findWebView(root.getChildAt(i))?.let { return it }
+            }
+        }
+        return null
     }
 }
 

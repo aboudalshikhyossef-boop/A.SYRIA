@@ -16,8 +16,9 @@
 .amber{--bg:#1a0d08;--a:#e8892b;--b:#ffd58a;--c:#a8324a;--ink:#ffe7c6;--soft:#d9bb98;--t1:#fff3dc;--t2:#f2b35e}
 *{box-sizing:border-box;margin:0;font-family:Alexandria,sans-serif}
 body{background:#03050f;color:var(--ink);min-height:100vh;display:grid;place-content:center;justify-items:center;gap:12px;padding:10px}
-button{border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 button:focus-visible{outline:2px solid var(--b);outline-offset:2px}
+#dial button,.lockb,.niches button,.row,.pad button,.scan,.go{-webkit-tap-highlight-color:transparent}
 .tools{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;font-size:12px}
 .tools button{padding:6px 12px;border-radius:20px;background:#ffffff14}
 #phone{isolation:isolate;width:min(390px,96vw);height:min(800px,calc(100dvh - 70px));min-height:660px;position:relative;overflow:hidden;border-radius:46px;background:var(--bg);border:1px solid #ffffff30}
@@ -67,7 +68,7 @@ p{color:var(--soft);font-size:13px;font-weight:300;line-height:1.8}
 .niches{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px;align-items:end;text-align:center}
 .niches button{height:132px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-size:12px;font-weight:500;border-radius:40px}
 .well{width:58px;height:58px;display:grid;place-items:center;flex:none;border-radius:22px;background:linear-gradient(150deg,#ffffff26,#ffffff08);box-shadow:inset 1px 1px 2px #fff5,0 8px 16px -10px #000}
-.row{display:flex;align-items:center;gap:14px;width:100%;text-align:right;margin-bottom:12px;padding:12px;border-radius:32px}
+.row{display:flex;align-items:center;gap:14px;width:100%;text-align:start;margin-bottom:12px;padding:12px;border-radius:32px}
 .row b{display:block;font-size:14px;font-weight:500}
 .row small{color:var(--soft);font-size:11px}
 /* القائمة: عجلة الأسطرلاب مع عدسة مائية */
@@ -170,13 +171,13 @@ html,body{width:100%;height:100%;overflow:hidden;padding:0;display:block}
 <section class="s on" id="splash">
 <div class="hero glass arch"><svg class="ic"><use href="#i-shield"/></svg></div>
 <h1>A.SYRIA</h1>
-<h3>السيادة الرقمية</h3>
-<p>مساحتك الآمنة للحماية والذكاء والمعرفة</p>
-<button class="go glass" onclick="onSplashEnter()">ادخل إلى التطبيق</button>
+<h3 id="splashSub">السيادة الرقمية</h3>
+<p id="splashDesc">مساحتك الآمنة للحماية والذكاء والمعرفة</p>
+<button class="go glass" id="splashBtn" onclick="onSplashEnter()">ادخل إلى التطبيق</button>
 </section>
 
 <section class="s" id="intro">
-<button onclick="onIntroSkip()" style="align-self:flex-end;font-size:13px">تخطي</button>
+<button id="introSkipBtn" onclick="onIntroSkip()" style="align-self:flex-end;font-size:13px">تخطي</button>
 <div class="hero glass arch" id="obIcon"></div>
 <h2 id="obTitle"></h2><p id="obText" style="max-width:280px"></p>
 <div class="steps" id="steps"><i></i><i></i><i></i></div>
@@ -185,13 +186,13 @@ html,body{width:100%;height:100%;overflow:hidden;padding:0;display:block}
 
 <section class="s" id="pin">
 <div class="vessel glass arch"><div class="water" id="fill"></div></div>
-<h2>أدخل رمز القفل</h2><p id="count" aria-live="polite"></p>
+<h2 id="pinHeading">أدخل رمز القفل</h2><p id="count" aria-live="polite"></p>
 <div class="pad" id="pad"></div>
 </section>
 
 <section class="s" id="home">
 <div class="top"><div><p id="hello"></p><h2 id="title">مساحتك الآمنة</h2></div>
-<button class="lockb glass drop" aria-label="قفل التطبيق" onclick="onHomeLock()"><svg class="ic"><use href="#i-shield"/></svg></button></div>
+<button class="lockb glass drop" id="homeLockBtn" aria-label="قفل التطبيق" onclick="onHomeLock()"><svg class="ic"><use href="#i-shield"/></svg></button></div>
 <div id="view"></div>
 <nav id="dial"><div class="disc glass"></div><div class="lens"></div><div id="name"></div></nav>
 </section>
@@ -208,12 +209,13 @@ html,body{width:100%;height:100%;overflow:hidden;padding:0;display:block}
 <script>
 const $=id=>document.getElementById(id), phone=$('phone');
 const icon=n=>`<svg class="ic"><use href="#i-${n}"/></svg>`;
-let timer, code='', ob=0, sel=0, last=[];
+let timer, code='', ob=0, sel=0, last=[], isAr=true;
 function toast(m){const t=$('toast');t.textContent=m;t.style.visibility='visible';clearTimeout(timer);timer=setTimeout(()=>t.style.visibility='hidden',2000)}
 function go(id){document.querySelectorAll('.s').forEach(s=>s.classList.toggle('on',s.id===id));if(id==='pin'){if(hasPinBridge()&&typeof window.AsyriaBridge.onPinScreenReady==='function'){code='';window.AsyriaBridge.onPinScreenReady()}else{code='';water()}}if(id==='intro')showOb(0);if(id==='home')pick(0)}
 
-const intro=[['shield','خصوصيتك أولاً','ملفاتك وصورك تبقى مشفرة ولا يفتحها أحد سواك.'],['chat','مساعد يرافقك','اسأل بالعربية واحصل على إجابة واضحة في أي وقت.'],['book','معرفة موثوقة','مقالات ومراجع مختارة بواجهة مريحة للعين.']];
-function showOb(i){ob=i;const [n,t,d]=intro[i];$('obIcon').innerHTML=icon(n);$('obTitle').textContent=t;$('obText').textContent=d;$('obBtn').textContent=i<2?'التالي':'ابدأ الآن';[...$('steps').children].forEach((e,k)=>e.className=k===i?'on':'')}
+const introAr=[['shield','خصوصيتك أولاً','ملفاتك وصورك تبقى مشفرة ولا يفتحها أحد سواك.'],['chat','مساعد يرافقك','اسأل بالعربية واحصل على إجابة واضحة في أي وقت.'],['book','معرفة موثوقة','مقالات ومراجع مختارة بواجهة مريحة للعين.']];
+const introEn=[['shield','Privacy first','Your files and photos stay encrypted and accessible only to you.'],['chat','Assistant beside you','Ask questions and get clear, helpful guidance anytime.'],['book','Trusted knowledge','Selected articles and references in a calm glass interface.']];
+function showOb(i){ob=i;const slides=isAr?introAr:introEn;const [n,t,d]=slides[i];$('obIcon').innerHTML=icon(n);$('obTitle').textContent=t;$('obText').textContent=d;$('obBtn').textContent=i<2?(isAr?'التالي':'Next'):(isAr?'ابدأ الآن':'Get Started');[...$('steps').children].forEach((e,k)=>e.className=k===i?'on':'')}
 
 /* فتح القفل: موجة ماء تغمر الشاشة ثم تنحسر عن الرئيسية */
 function unlock(){
@@ -221,7 +223,7 @@ function unlock(){
  const f=$('flood');f.classList.remove('run');void f.offsetWidth;f.classList.add('run');
  setTimeout(()=>go('home'),560);
 }
-function water(){$('fill').style.height=code.length/6*100+'%';$('count').textContent=code.length?`${code.length} من 6`:'جرّب أي ستة أرقام'}
+function water(){$('fill').style.height=code.length/6*100+'%';$('count').textContent=code.length?(isAr?`${code.length} من 6`:`${code.length} of 6`):(isAr?'جرّب أي ستة أرقام':'Enter 6 digits')}
 function press(k){
  if(hasPinBridge()){window.AsyriaBridge.onPinKey(String(k));return}
  if(k==='del')code=code.slice(0,-1);
@@ -231,49 +233,62 @@ function press(k){
  water();
  if(code.length===6)setTimeout(unlock,500);
 }
-['1','2','3','4','5','6','7','8','9','touch','0','del'].forEach(k=>{const b=document.createElement('button');b.className='glass';b.innerHTML=k.length>1?icon(k):k;b.setAttribute('aria-label',k==='del'?'حذف':k==='touch'?'البصمة':k);b.onclick=()=>press(k);$('pad').append(b)});
+const padKeys=['1','2','3','4','5','6','7','8','9','touch','0','del'];
+padKeys.forEach(k=>{const b=document.createElement('button');b.className='glass';b.dataset.padKey=k;b.innerHTML=k.length>1?icon(k):k;b.setAttribute('aria-label',k==='del'?(isAr?'حذف':'Delete'):k==='touch'?(isAr?'البصمة':'Biometric'):k);b.onclick=()=>press(k);$('pad').append(b)});
 
-const tabs=[
+const tabsAr=[
  ['home','الرئيسية','مساحتك الآمنة'],
  ['book','المكتبة','المكتبة',['المحفوظات','مقالات للقراءة لاحقاً'],['الموسوعة','مراجع مرتبة حسب الموضوع'],['جديد هذا الأسبوع','أحدث ما أضيف']],
  ['shield','الأمان','مركز الأمان',['خزنة الملفات','صور ومستندات مشفرة'],['فحص الأجهزة','الأجهزة المرتبطة بحسابك'],['رمز القفل','تغيير الرمز والبصمة']],
  ['chat','المساعد','المساعد',['سؤال جديد','ابدأ محادثة'],['شرح نص','الصق نصاً ليُبسّط لك'],['المحادثات','ما ناقشته سابقاً']],
  ['learn','التعلم','التعلم',['أساسيات الحماية','ثمانية دروس قصيرة'],['كلمات المرور','كيف تختارها وتحفظها'],['رسائل الاحتيال','كيف تميزها']],
  ['set','الإعدادات','الإعدادات',['المظهر','التبديل بين الكوبالت والعنبر'],['اللغة','العربية'],['الإشعارات','تنبيهات الأمان فقط']]];
+const tabsEn=[
+ ['home','Home','Your Safe Space'],
+ ['book','Library','Library',['Saved','Articles to read later'],['Encyclopedia','Organized references'],['New This Week','Latest additions']],
+ ['shield','Security','Security Center',['Secure Vault','Encrypted files and notes'],['Device Check','Review local protection'],['App Lock','Change PIN or biometrics']],
+ ['chat','Assistant','Assistant',['New Question','Start a conversation'],['Explain Text','Paste text to simplify it'],['Conversations','Previous chats']],
+ ['learn','Learn','Academy',['Security Basics','Short practical lessons'],['Passwords','How to choose and keep them'],['Phishing','How to spot scams']],
+ ['set','Settings','Settings',['Appearance','Switch Cobalt & Amber'],['Language','English'],['Notifications','Prayer & security alerts']]];
+function curTabs(){return isAr?tabsAr:tabsEn}
 
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]))}
 let homeData=null;
 function render(){
- const t=tabs[sel];$('hello').textContent=new Date().getHours()<12?'صباح الخير':'مساء الخير';$('title').textContent=t[2];$('name').textContent=t[1];
+ const activeTabs=curTabs(), t=activeTabs[sel], hrs=new Date().getHours();
+ $('hello').textContent=isAr?(hrs<12?'صباح الخير':'مساء الخير'):(hrs<12?'Good morning':'Good evening');
+ $('title').textContent=t[2];$('name').textContent=t[1];
+ const scanLabel=isAr?'افحص الآن':'Scan Now';
+ const rowStyle=isAr?'text-align:right':'text-align:left';
  if(hasHomeBridge()&&homeData){
   const realRows=homeData.tabRows&&homeData.tabRows[sel];
   if(sel&&realRows){
-   $('view').innerHTML=realRows.map(r=>`<button class="row glass" data-action="${esc(r.action)}"><span class="well">${icon(r.icon||t[0])}</span><div><b>${esc(r.title)}</b><small>${esc(r.subtitle)}</small></div></button>`).join('');
+   $('view').innerHTML=realRows.map(r=>`<button class="row glass" style="${rowStyle}" data-action="${esc(r.action)}"><span class="well">${icon(r.icon||t[0])}</span><div><b>${esc(r.title)}</b><small>${esc(r.subtitle)}</small></div></button>`).join('');
    return;
   }
   if(!sel){
-   const extra=(homeData.homeRows||[]).map(r=>`<button class="row glass" data-action="${esc(r.action)}"><span class="well">${icon(r.icon)}</span><div><b>${esc(r.title)}</b><small>${esc(r.subtitle)}</small></div></button>`).join('');
-   $('view').innerHTML=`<div class="gauge glass"><div class="water" id="level" style="height:${Number(homeData.gaugePercent||0)}%"></div>${icon('shield')}<h3 id="state">${esc(homeData.gaugeTitle)}</h3><p id="when">${esc(homeData.gaugeSubtitle)}</p><button class="scan glass" id="scan">افحص الآن</button></div><div class="niches">${[2,3,1].map(i=>`<button class="glass" data-i="${i}"><span class="well">${icon(tabs[i][0])}</span>${tabs[i][1]}</button>`).join('')}</div><div style="margin-top:16px">${extra}</div>`;
+   const extra=(homeData.homeRows||[]).map(r=>`<button class="row glass" style="${rowStyle}" data-action="${esc(r.action)}"><span class="well">${icon(r.icon)}</span><div><b>${esc(r.title)}</b><small>${esc(r.subtitle)}</small></div></button>`).join('');
+   $('view').innerHTML=`<div class="gauge glass"><div class="water" id="level" style="height:${Number(homeData.gaugePercent||0)}%"></div>${icon('shield')}<h3 id="state">${esc(homeData.gaugeTitle)}</h3><p id="when">${esc(homeData.gaugeSubtitle)}</p><button class="scan glass" id="scan">${scanLabel}</button></div><div class="niches">${[2,3,1].map(i=>`<button class="glass" data-i="${i}"><span class="well">${icon(activeTabs[i][0])}</span>${activeTabs[i][1]}</button>`).join('')}</div><div style="margin-top:16px">${extra}</div>`;
    return;
   }
  }
- $('view').innerHTML=sel?t.slice(3).map(([a,b])=>`<button class="row glass" data-t="${a}"><span class="well">${icon(t[0])}</span><div><b>${a}</b><small>${b}</small></div></button>`).join('')
- :`<div class="gauge glass"><div class="water" id="level"></div>${icon('shield')}<h3 id="state">بياناتك محمية</h3><p id="when">آخر فحص قبل دقيقتين</p><button class="scan glass" id="scan">افحص الآن</button></div>
- <div class="niches">${[2,3,1].map(i=>`<button class="glass" data-i="${i}"><span class="well">${icon(tabs[i][0])}</span>${tabs[i][1]}</button>`).join('')}</div>`;
+ $('view').innerHTML=sel?t.slice(3).map(([a,b])=>`<button class="row glass" style="${rowStyle}" data-t="${a}"><span class="well">${icon(t[0])}</span><div><b>${a}</b><small>${b}</small></div></button>`).join('')
+ :`<div class="gauge glass"><div class="water" id="level"></div>${icon('shield')}<h3 id="state">${isAr?'بياناتك محمية':'Local posture ready'}</h3><p id="when">${isAr?'جاهز للفحص':'Ready to check'}</p><button class="scan glass" id="scan">${scanLabel}</button></div>
+ <div class="niches">${[2,3,1].map(i=>`<button class="glass" data-i="${i}"><span class="well">${icon(activeTabs[i][0])}</span>${activeTabs[i][1]}</button>`).join('')}</div>`;
 }
 $('view').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.i)return pick(+b.dataset.i);
- if(b.id==='scan'){if(hasHomeBridge()&&typeof window.AsyriaBridge.onScanNow==='function'){window.AsyriaBridge.onScanNow();return}const w=$('level');w.style.height='0';$('state').textContent='جارٍ الفحص';
+ if(b.id==='scan'){if(hasHomeBridge()&&typeof window.AsyriaBridge.onScanNow==='function'){window.AsyriaBridge.onScanNow();return}const w=$('level');w.style.height='0';$('state').textContent=isAr?'جارٍ الفحص':'Checking';
   setTimeout(()=>{w.style.height='100%'},400);
-  setTimeout(()=>{w.style.height='38%';$('state').textContent='لا توجد تهديدات';$('when').textContent='آخر فحص الآن'},1800);return}
+  setTimeout(()=>{w.style.height='38%';$('state').textContent=isAr?'لا توجد تهديدات':'Check complete';$('when').textContent=isAr?'آخر فحص الآن':'Checked just now'},1800);return}
  if(b.dataset.action==='toggle_theme'){const isAmber=phone.classList.toggle('amber');if(hasHomeBridge()&&typeof window.AsyriaBridge.onToggleTheme==='function'){window.AsyriaBridge.onToggleTheme(isAmber)}return}
  if(b.dataset.action&&hasHomeBridge()&&typeof window.AsyriaBridge.onHomeAction==='function'){window.AsyriaBridge.onHomeAction(b.dataset.action);return}
- if(b.dataset.t==='المظهر')return phone.classList.toggle('amber');
- toast('فتح: '+b.dataset.t);
+ if(b.dataset.t==='المظهر'||b.dataset.t==='Appearance')return phone.classList.toggle('amber');
+ toast((isAr?'فتح: ':'Open: ')+b.dataset.t);
 };
 
-const items=tabs.map((t,i)=>{const b=document.createElement('button');b.innerHTML=icon(t[0]);b.setAttribute('aria-label',t[1]);b.onclick=()=>pick(i);$('dial').append(b);return b});
+const items=tabsAr.map((t,i)=>{const b=document.createElement('button');b.innerHTML=icon(t[0]);b.setAttribute('aria-label',t[1]);b.onclick=()=>pick(i);$('dial').append(b);return b});
 function place(){const n=items.length;items.forEach((b,i)=>{
  let o=(i-sel+n)%n;if(o>n/2)o-=n;
  const a=-o*32, jump=last[i]!==undefined&&Math.abs(o-last[i])>2;last[i]=o;
@@ -527,8 +542,25 @@ window.__setPage=function(d){
  go('page');
 };
 function onHomeLock(){if(hasHomeBridge()&&typeof window.AsyriaBridge.onHomeLock==="function"){window.AsyriaBridge.onHomeLock()}else{go('pin')}}
+window.__setLocale=function(ar){
+ isAr=!!ar;
+ document.documentElement.lang=isAr?'ar':'en';
+ document.documentElement.dir=isAr?'rtl':'ltr';
+ if($('splashSub'))$('splashSub').textContent=isAr?'السيادة الرقمية':'Digital Sovereignty';
+ if($('splashDesc'))$('splashDesc').textContent=isAr?'مساحتك الآمنة للحماية والذكاء والمعرفة':'Your safe space for protection, intelligence, and knowledge';
+ if($('splashBtn'))$('splashBtn').textContent=isAr?'ادخل إلى التطبيق':'Enter App';
+ if($('introSkipBtn'))$('introSkipBtn').textContent=isAr?'تخطي':'Skip';
+ if($('homeLockBtn'))$('homeLockBtn').setAttribute('aria-label',isAr?'قفل التطبيق':'Lock app');
+ if($('home'))$('home').style.textAlign=isAr?'right':'left';
+ if(!hasPinBridge()&&$('pinHeading'))$('pinHeading').textContent=isAr?'أدخل رمز القفل':'Enter lock PIN';
+ document.querySelectorAll('#pad button').forEach(b=>{const k=b.dataset.padKey;if(k)b.setAttribute('aria-label',k==='del'?(isAr?'حذف':'Delete'):k==='touch'?(isAr?'البصمة':'Biometric'):k)});
+ const activeTabs=curTabs();
+ items.forEach((b,i)=>b.setAttribute('aria-label',activeTabs[i][1]));
+ showOb(ob);
+ if($('home').classList.contains('on'))render();
+};
 window.__setTheme=function(isAmber){phone.classList.toggle("amber",!!isAmber)};
-window.__setHomeData=function(d){homeData=d;if($('home').classList.contains('on')){render()}};
+window.__setHomeData=function(d){homeData=d;if(d&&typeof d.isArabic==='boolean'&&d.isArabic!==isAr){window.__setLocale(d.isArabic);return}if($('home').classList.contains('on')){render()}};
 window.__showHomeToast=function(m){toast(m)};
 function hasPinBridge(){return window.AsyriaBridge&&typeof window.AsyriaBridge.onPinKey==="function"}
 window.__setPinUi=function(n,msg,title,percent){if(typeof title==="string"&&title.length){const h=document.querySelector("#pin h2");if(h)h.textContent=title}const p=typeof percent==="number"?percent:Math.max(0,Math.min(6,n))/6*100;$("fill").style.height=p+"%";$("count").textContent=msg||""};

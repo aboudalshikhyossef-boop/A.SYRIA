@@ -23,7 +23,11 @@ import com.example.adaptive.FeedbackService
 import com.example.adaptive.UIChange
 import com.example.data.SovereignDataStore
 import com.example.data.AppPinSettingsSnapshot
+import com.example.data.remote.GeminiConnectionPhase
+import com.example.data.remote.GeminiFailureReason
+import com.example.data.remote.GeminiModelStatus
 import com.example.data.remote.GeminiRepository
+import com.example.data.remote.GeminiVerificationResult
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +55,8 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     val roll: StateFlow<Float> by lazy { deviceTelemetry.roll }
     val pitch: StateFlow<Float> by lazy { deviceTelemetry.pitch }
     val azimuth: StateFlow<Float> by lazy { deviceTelemetry.azimuth }
+    val hasCompassSensors: StateFlow<Boolean> by lazy { deviceTelemetry.hasCompassSensors }
+    val hasOrientationReading: StateFlow<Boolean> by lazy { deviceTelemetry.hasOrientationReading }
 
     fun startTelemetry() = deviceTelemetry.start()
     fun startSensors() = deviceTelemetry.startSensors()
@@ -202,7 +208,20 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
       val adaptiveEngine   = AdaptiveEngine(application)
       val uiConfig         = adaptiveEngine.uiConfig
       private val feedbackService = FeedbackService(application)
-      private val geminiRepository = GeminiRepository()
+      @Volatile
+      internal var geminiRepository: GeminiRepository = GeminiRepository()
+
+    val geminiStatus: StateFlow<GeminiModelStatus>
+        get() = geminiRepository.modelStatus
+
+    private val _isVerifyingGeminiKey = MutableStateFlow(false)
+    val isVerifyingGeminiKey: StateFlow<Boolean> = _isVerifyingGeminiKey.asStateFlow()
+
+    private val _geminiVerificationMessage = MutableStateFlow<String?>(null)
+    val geminiVerificationMessage: StateFlow<String?> = _geminiVerificationMessage.asStateFlow()
+
+    private val _geminiVerificationSucceeded = MutableStateFlow<Boolean?>(null)
+    val geminiVerificationSucceeded: StateFlow<Boolean?> = _geminiVerificationSucceeded.asStateFlow()
 
     private val _isArabic = MutableStateFlow(true)
     val isArabic: StateFlow<Boolean> = _isArabic.asStateFlow()
@@ -484,7 +503,148 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun updateCustomApiKey(key: String) {
-        viewModelScope.launch { dataStore.saveGeminiApiKey(key) }
+        if (key.isBlank()) {
+            clearGeminiApiKey()
+        } else {
+            verifyAndSaveGeminiApiKey(key)
+        }
+    }
+
+    fun clearGeminiApiKey(onComplete: (String) -> Unit = {}) {
+        if (_isVerifyingGeminiKey.value) return
+        viewModelScope.launch {
+            dataStore.clearGeminiConfig()
+            geminiRepository.resetConnectionState()
+            _geminiVerificationMessage.value = null
+            _geminiVerificationSucceeded.value = null
+            val msg = if (_isArabic.value) "تم مسح مفتاح Gemini API" else "Gemini API key cleared"
+            onComplete(msg)
+        }
+    }
+
+    fun verifyAndSaveGeminiApiKey(
+        candidateKey: String,
+        onComplete: (Boolean, String) -> Unit = { _, _ -> }
+    ) {
+        if (_isVerifyingGeminiKey.value) return
+        val trimmed = candidateKey.trim()
+        val isAr = _isArabic.value
+        if (trimmed.isBlank()) {
+            val msg = if (isAr) "أدخل مفتاح Gemini API أولاً." else "Enter a Gemini API key first."
+            _geminiVerificationSucceeded.value = false
+            _geminiVerificationMessage.value = msg
+            onComplete(false, msg)
+            return
+        }
+
+        val hadPreviousKey = _customApiKey.value.isNotBlank()
+        _isVerifyingGeminiKey.value = true
+        _geminiVerificationMessage.value = null
+        _geminiVerificationSucceeded.value = null
+
+        viewModelScope.launch {
+            try {
+                when (
+                    val result = geminiRepository.verifyApiKey(
+                        candidateKey = trimmed,
+                        updateSharedStatusOnSuccess = true,
+                        preservePreviousStatusOnFailure = hadPreviousKey
+                    )
+                ) {
+                    is GeminiVerificationResult.Success -> {
+                        withContext(Dispatchers.IO) {
+                            dataStore.saveVerifiedGeminiConfig(
+                                apiKey = trimmed,
+                                modelId = result.modelId,
+                                freeTierVerified = result.freeTierVerified,
+                                verifiedAtMillis = result.verifiedAtMillis
+                            )
+                        }
+                        val msg = if (isAr) {
+                            "تم التحقق بنجاح · النموذج المختار: ${result.modelId}"
+                        } else {
+                            "Verified · Selected model: ${result.modelId}"
+                        }
+                        _geminiVerificationSucceeded.value = true
+                        _geminiVerificationMessage.value = msg
+                        onComplete(true, msg)
+                    }
+                    is GeminiVerificationResult.Failure -> {
+                        val msg = formatGeminiVerificationFailure(
+                            reason = result.reason,
+                            httpStatus = result.httpStatus,
+                            hadPreviousKey = hadPreviousKey,
+                            isArabic = isAr
+                        )
+                        _geminiVerificationSucceeded.value = false
+                        _geminiVerificationMessage.value = msg
+                        onComplete(false, msg)
+                    }
+                }
+            } finally {
+                _isVerifyingGeminiKey.value = false
+            }
+        }
+    }
+
+    fun retestGeminiApiKey(onComplete: (Boolean, String) -> Unit = { _, _ -> }) {
+        if (_isVerifyingGeminiKey.value) return
+        val savedKey = _customApiKey.value.trim()
+        val isAr = _isArabic.value
+        if (savedKey.isBlank()) {
+            val msg = if (isAr) "لا يوجد مفتاح محفوظ للاختبار." else "No saved API key to test."
+            _geminiVerificationSucceeded.value = false
+            _geminiVerificationMessage.value = msg
+            onComplete(false, msg)
+            return
+        }
+
+        _isVerifyingGeminiKey.value = true
+        _geminiVerificationMessage.value = null
+        _geminiVerificationSucceeded.value = null
+
+        viewModelScope.launch {
+            try {
+                when (
+                    val result = geminiRepository.verifyApiKey(
+                        candidateKey = savedKey,
+                        updateSharedStatusOnSuccess = true,
+                        preservePreviousStatusOnFailure = false
+                    )
+                ) {
+                    is GeminiVerificationResult.Success -> {
+                        withContext(Dispatchers.IO) {
+                            dataStore.saveVerifiedGeminiModelMeta(
+                                modelId = result.modelId,
+                                freeTierVerified = result.freeTierVerified,
+                                verifiedAtMillis = result.verifiedAtMillis
+                            )
+                        }
+                        val msg = if (isAr) {
+                            "الاتصال ناجح · النموذج المختار: ${result.modelId}"
+                        } else {
+                            "Connected · Selected model: ${result.modelId}"
+                        }
+                        _geminiVerificationSucceeded.value = true
+                        _geminiVerificationMessage.value = msg
+                        onComplete(true, msg)
+                    }
+                    is GeminiVerificationResult.Failure -> {
+                        val msg = formatGeminiVerificationFailure(
+                            reason = result.reason,
+                            httpStatus = result.httpStatus,
+                            hadPreviousKey = false,
+                            isArabic = isAr
+                        )
+                        _geminiVerificationSucceeded.value = false
+                        _geminiVerificationMessage.value = msg
+                        onComplete(false, msg)
+                    }
+                }
+            } finally {
+                _isVerifyingGeminiKey.value = false
+            }
+        }
     }
 
     fun updateProjectName(name: String) {
@@ -587,6 +747,34 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch { dataStore.userGender.collect { _userGender.value = it } }
         viewModelScope.launch { dataStore.userBirthYear.collect { _userBirthYear.value = it } }
         viewModelScope.launch { dataStore.userProfileAnalysis.collect { _userProfileAnalysis.value = it } }
+        viewModelScope.launch {
+            val savedKey = dataStore.geminiApiKey.first()
+            val savedModel = dataStore.geminiSelectedModel.first()
+            val savedFree = dataStore.geminiModelFreeVerified.first()
+            val savedVerifiedAt = dataStore.geminiVerifiedAtMillis.first()
+            geminiRepository.syncStoredState(
+                hasKey = savedKey.isNotBlank(),
+                persistedModelId = savedModel.takeIf { it.isNotBlank() },
+                persistedFreeTierVerified = savedFree,
+                persistedVerifiedAtMillis = savedVerifiedAt
+            )
+        }
+        viewModelScope.launch {
+            geminiRepository.modelStatus.collect { status ->
+                if (status.phase == GeminiConnectionPhase.CONNECTED &&
+                    !status.selectedModelId.isNullOrBlank() &&
+                    _customApiKey.value.isNotBlank()
+                ) {
+                    runCatching {
+                        dataStore.saveVerifiedGeminiModelMeta(
+                            modelId = status.selectedModelId,
+                            freeTierVerified = status.freeTierVerified,
+                            verifiedAtMillis = status.lastVerifiedAtMillis
+                        )
+                    }
+                }
+            }
+        }
         // Publish the complete routing state atomically. The splash route must not
         // race the independent preference collectors and navigate to the wrong screen.
         viewModelScope.launch {
@@ -680,7 +868,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     ) {
         viewModelScope.launch {
             _isAcademyGenerating.value = true
-            val apiKey = _customApiKey.value.ifBlank { _customApiKey.value }
+            val apiKey = _customApiKey.value
             if (apiKey.isNotBlank()) {
                 try {
                     val promptLocale = if (useArabic) "Arabic (العربية)" else "English"
@@ -850,5 +1038,40 @@ Every scenario you produce MUST be on a COMPLETELY DIFFERENT situation, attack v
             deviceTelemetry.close()
         }
         super.onCleared()
+    }
+}
+
+internal fun formatGeminiVerificationFailure(
+    reason: GeminiFailureReason,
+    httpStatus: Int?,
+    hadPreviousKey: Boolean,
+    isArabic: Boolean
+): String {
+    val base = when (reason) {
+        GeminiFailureReason.MISSING_KEY ->
+            if (isArabic) "أدخل مفتاح Gemini API صالحاً." else "Enter a valid Gemini API key."
+        GeminiFailureReason.NETWORK_UNREACHABLE ->
+            if (isArabic) "تعذر الوصول إلى خوادم Google — تحقق من الاتصال بالإنترنت."
+            else "Unable to reach Google servers — check your internet connection."
+        GeminiFailureReason.INVALID_KEY ->
+            if (isArabic) "مفتاح API غير صالح أو مرفوض من Google (${httpStatus ?: 403})."
+            else "API key rejected by Google (${httpStatus ?: 403})."
+        GeminiFailureReason.RATE_LIMITED ->
+            if (isArabic) "تم بلوغ حد الطلبات مؤقتاً (429). انتظر قليلاً ثم أعد الاختبار."
+            else "Rate or quota limit reached temporarily (429). Please retry shortly."
+        GeminiFailureReason.NO_COMPATIBLE_MODELS ->
+            if (isArabic) "لا توجد نماذج محادثة متوافقة مع هذا المفتاح حالياً."
+            else "No compatible Gemini chat models are available for this key."
+        GeminiFailureReason.MODEL_UNAVAILABLE ->
+            if (isArabic) "تعذر تشغيل النماذج المكتشفة لهذا المفتاح (${httpStatus ?: 404})."
+            else "Discovered models failed to respond for this key (${httpStatus ?: 404})."
+        GeminiFailureReason.SERVER_ERROR ->
+            if (isArabic) "تعذر إتمام التحقق من خدمة Gemini حالياً."
+            else "Unable to complete Gemini service verification right now."
+    }
+    return if (hadPreviousKey) {
+        if (isArabic) "$base تم الاحتفاظ بمفتاحك السابق." else "$base Your previous valid key was preserved."
+    } else {
+        base
     }
 }

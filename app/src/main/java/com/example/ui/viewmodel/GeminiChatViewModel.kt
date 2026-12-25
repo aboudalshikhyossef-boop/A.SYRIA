@@ -172,7 +172,7 @@ package com.example.ui.viewmodel
           }.orEmpty()
 
           return "You are the Master Brain of A.SYRIA — a sovereign, privacy-first Android app for Syrians and Arabic-speaking users.\n" +
-              "Powered by Gemini 3.6 Flash. You are articulate, precise, and deeply helpful.\n\n" +
+              "You are articulate, precise, and deeply helpful.\n\n" +
               "You can:\n" +
               "  • Customise the app UI (colors, fonts, layout, animations) by describing changes\n" +
               "  • Answer questions about app features, privacy, and cybersecurity\n" +

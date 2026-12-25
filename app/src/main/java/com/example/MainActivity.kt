@@ -109,7 +109,12 @@ class MainActivity : FragmentActivity() {
         if (hasFocus) window.decorView.post { applySystemBarAppearance() }
     }
 
-    private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        val granted = results[Manifest.permission.POST_NOTIFICATIONS] ?: false
+        android.util.Log.i("A.SYRIA.Startup", "Optional notification permission result: granted=$granted")
+    }
 
     private fun scheduleBackgroundWorkSafely() {
         if (hasScheduledBackgroundWork) return
@@ -121,10 +126,12 @@ class MainActivity : FragmentActivity() {
                 // Initialize it here, only after the user reaches the dashboard.
                 synchronized(MainActivity::class.java) {
                     if (!workManagerInitialized) {
-                        WorkManager.initialize(
-                            applicationContext,
-                            androidx.work.Configuration.Builder().build()
-                        )
+                        if (!WorkManager.isInitialized()) {
+                            WorkManager.initialize(
+                                applicationContext,
+                                androidx.work.Configuration.Builder().build()
+                            )
+                        }
                         workManagerInitialized = true
                     }
                 }
@@ -138,7 +145,9 @@ class MainActivity : FragmentActivity() {
                 )
                 PrayerAlarmScheduler.scheduleUpcoming(applicationContext)
                 android.util.Log.i("A.SYRIA.Startup", "Optional notification work scheduled")
-            } catch (error: Exception) {
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
                 // Notifications are optional; WorkManager initialization must not close the app.
                 android.util.Log.e(
                     "A.SYRIA.Startup",
@@ -156,10 +165,34 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun requestEssentialPermissions() {
-        val needed = mutableListOf<String>()
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-            needed.add(Manifest.permission.POST_NOTIFICATIONS)
-        if (needed.isNotEmpty()) permissionLauncher.launch(needed.toTypedArray())
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val prefs = getSharedPreferences("startup_permissions", MODE_PRIVATE)
+        val alreadyPrompted = prefs.getBoolean("notification_permission_prompted", false)
+        if (alreadyPrompted) {
+            android.util.Log.i("A.SYRIA.Startup", "Optional notification permission already handled previously; skipping launch prompt")
+            return
+        }
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) return
+
+        // Post after the basic dashboard UI is attached so permission UI never blocks app entry.
+        window.decorView.post {
+            if (isFinishing || isDestroyed) return@post
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@post
+            prefs.edit().putBoolean("notification_permission_prompted", true).apply()
+            try {
+                permissionLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+            } catch (error: Exception) {
+                android.util.Log.e(
+                    "A.SYRIA.Startup",
+                    "Optional notification permission prompt could not launch; continuing without notifications",
+                    error
+                )
+            }
+        }
     }
 
     /**
@@ -173,8 +206,8 @@ class MainActivity : FragmentActivity() {
     ) {
         if (isAuthInProgress || isFinishing || isDestroyed) return
 
-        val keyguard = getSystemService(KEYGUARD_SERVICE) as KeyguardManager
-        val hasSecureDeviceCredential = runCatching { keyguard.isDeviceSecure }.getOrDefault(false)
+        val keyguard = getSystemService(KEYGUARD_SERVICE) as? KeyguardManager
+        val hasSecureDeviceCredential = runCatching { keyguard?.isDeviceSecure == true }.getOrDefault(false)
         if (!hasSecureDeviceCredential) {
             onFailure(
                 if (isArabic) "لا يوجد قفل شاشة آمن على الهاتف. أضف PIN أو نمطاً أو كلمة مرور إلى الهاتف ثم أعد الاسترداد."
@@ -273,8 +306,8 @@ class MainActivity : FragmentActivity() {
                         val biometricAuthenticator = BiometricManager.Authenticators.BIOMETRIC_STRONG
                         val deviceCredentialAuthenticator = BiometricManager.Authenticators.DEVICE_CREDENTIAL
                         val biometricManager = BiometricManager.from(this@MainActivity)
-                        val keyguardManager = getSystemService(KEYGUARD_SERVICE) as KeyguardManager
-                        val hasSecureDeviceCredential = runCatching { keyguardManager.isDeviceSecure }.getOrDefault(false)
+                        val keyguardManager = getSystemService(KEYGUARD_SERVICE) as? KeyguardManager
+                        val hasSecureDeviceCredential = runCatching { keyguardManager?.isDeviceSecure == true }.getOrDefault(false)
 
                         val hasStrongBiometric = try {
                             biometricManager.canAuthenticate(biometricAuthenticator) == BiometricManager.BIOMETRIC_SUCCESS
@@ -449,6 +482,7 @@ class MainActivity : FragmentActivity() {
                                     startOnIntro = false,
                                     isDataLoaded = isDataLoaded,
                                     onboardingCompleted = onboardingCompleted,
+                                    isArabic = isAr,
                                     onOnboardingCompleted = { vm.completeOnboarding() },
                                     onEnterDashboard = {
                                         android.util.Log.i("A.SYRIA.Startup", "HTML startup completed; navigating to dashboard")
@@ -463,6 +497,7 @@ class MainActivity : FragmentActivity() {
                                     startOnIntro = true,
                                     isDataLoaded = isDataLoaded,
                                     onboardingCompleted = false,
+                                    isArabic = isAr,
                                     onOnboardingCompleted = { vm.completeOnboarding() },
                                     onEnterDashboard = {
                                         navController.navigate("dashboard") {
@@ -544,86 +579,88 @@ class MainActivity : FragmentActivity() {
                                     vm.setVaultViewOpen(false)
                                 }
 
-                                if (activeTab == "home") {
-                                    if (!appPinEnabled || appPinUnlocked) {
-                                        val prayerVm: com.example.ui.viewmodel.PrayerViewModel = viewModel()
-                                        Box(Modifier.fillMaxSize()) {
-                                            HtmlHomeScreen(
-                                                viewModel = vm,
-                                                prayerViewModel = prayerVm,
-                                                onOpenTab = { tab ->
-                                                    activeTab = tab
-                                                    vm.setSettingsOpen(tab == "settings")
-                                                },
-                                                onOpenRoute = { route ->
-                                                    navController.navigate(route) { launchSingleTop = true }
-                                                },
-                                                onOpenVault = {
-                                                    if (vm.isVaultAuthenticated.value) {
-                                                        vm.setVaultViewOpen(true)
-                                                    } else {
-                                                        triggerBiometricAuth(
-                                                            if (isArLocal) "فتح خزنة الملفات" else "Unlock Secure Vault",
-                                                            if (isArLocal) "أكد هويتك للوصول إلى ملفاتك المشفرة" else "Verify identity to access encrypted files",
-                                                            {
-                                                                vm.setVaultAuthenticated(true)
-                                                                vm.setVaultViewOpen(true)
-                                                            }
-                                                        )
-                                                    }
-                                                },
-                                                onLockApp = {
-                                                    vm.lockAppSession()
+                                if (!appPinEnabled || appPinUnlocked) {
+                                    val prayerVm: com.example.ui.viewmodel.PrayerViewModel = viewModel()
+                                    val isHomeScreenActive = isDashboardRoute &&
+                                        activeTab == "home" &&
+                                        !isVaultViewOpen &&
+                                        !isPinOverlayVisible
+
+                                    Box(Modifier.fillMaxSize()) {
+                                        HtmlHomeScreen(
+                                            viewModel = vm,
+                                            prayerViewModel = prayerVm,
+                                            onOpenTab = { tab ->
+                                                activeTab = tab
+                                                vm.setSettingsOpen(tab == "settings")
+                                            },
+                                            onOpenRoute = { route ->
+                                                navController.navigate(route) { launchSingleTop = true }
+                                            },
+                                            onOpenVault = {
+                                                if (vm.isVaultAuthenticated.value) {
+                                                    vm.setVaultViewOpen(true)
+                                                } else {
+                                                    triggerBiometricAuth(
+                                                        if (isArLocal) "فتح خزنة الملفات" else "Unlock Secure Vault",
+                                                        if (isArLocal) "أكد هويتك للوصول إلى ملفاتك المشفرة" else "Verify identity to access encrypted files",
+                                                        {
+                                                            vm.setVaultAuthenticated(true)
+                                                            vm.setVaultViewOpen(true)
+                                                        }
+                                                    )
                                                 }
+                                            },
+                                            onLockApp = {
+                                                vm.lockAppSession()
+                                            },
+                                            isScreenActive = isHomeScreenActive
+                                        )
+
+                                        if (activeTab == "home" && isVaultViewOpen) {
+                                            HtmlSecureVaultScreen(
+                                                viewModel = vm,
+                                                isArabic = isArLocal,
+                                                onClose = { vm.setVaultViewOpen(false) }
                                             )
-                                            if (isVaultViewOpen) {
-                                                HtmlSecureVaultScreen(
+                                        } else if (activeTab != "home") {
+                                            when (activeTab) {
+                                                "academy" -> HtmlAcademyScreen(
                                                     viewModel = vm,
-                                                    isArabic = isArLocal,
-                                                    onClose = { vm.setVaultViewOpen(false) }
+                                                    onBack = { activeTab = "home"; vm.setSettingsOpen(false) },
+                                                    onNavigateToGlossary = { navController.navigate("glossary") { launchSingleTop = true } },
+                                                    onNavigateToChecklist = { navController.navigate("checklist") { launchSingleTop = true } }
+                                                )
+                                                "resources" -> HtmlResourcesScreen(
+                                                    viewModel = vm,
+                                                    onClose = { activeTab = "home"; vm.setSettingsOpen(false) }
+                                                )
+                                                "library" -> HtmlLibraryScreen(
+                                                    viewModel = vm,
+                                                    prayerViewModel = prayerVm,
+                                                    onBack = {
+                                                        activeTab = "home"
+                                                        vm.setSettingsOpen(false)
+                                                    }
+                                                )
+                                                "chat" -> {
+                                                    val chatVm: GeminiChatViewModel = viewModel()
+                                                    HtmlGeminiChatScreen(
+                                                        viewModel = chatVm,
+                                                        uiConfig = uiConfig,
+                                                        isArabic = isArLocal,
+                                                        onBack = { activeTab = "home"; vm.setSettingsOpen(false) }
+                                                    )
+                                                }
+                                                "settings" -> HtmlSettingsScreen(
+                                                    viewModel = vm,
+                                                    onClose = { activeTab = "home"; vm.setSettingsOpen(false) },
+                                                    onOpenAbout = { navController.navigate("about") { launchSingleTop = true } },
+                                                    onOpenCustomize = { navController.navigate("adaptive_feedback") { launchSingleTop = true } },
+                                                    onOpenAppLock = { navController.navigate("app_lock") { launchSingleTop = true } }
                                                 )
                                             }
                                         }
-                                    }
-                                } else {
-                                    when (activeTab) {
-                                        "academy" -> HtmlAcademyScreen(
-                                            viewModel = vm,
-                                            onBack = { activeTab = "home"; vm.setSettingsOpen(false) },
-                                            onNavigateToGlossary = { navController.navigate("glossary") { launchSingleTop = true } },
-                                            onNavigateToChecklist = { navController.navigate("checklist") { launchSingleTop = true } }
-                                        )
-                                        "resources" -> HtmlResourcesScreen(
-                                            viewModel = vm,
-                                            onClose = { activeTab = "home"; vm.setSettingsOpen(false) }
-                                        )
-                                        "library" -> {
-                                            val prayerVm: com.example.ui.viewmodel.PrayerViewModel = viewModel()
-                                            HtmlLibraryScreen(
-                                                viewModel = vm,
-                                                prayerViewModel = prayerVm,
-                                                onBack = {
-                                                    activeTab = "home"
-                                                    vm.setSettingsOpen(false)
-                                                }
-                                            )
-                                        }
-                                        "chat" -> {
-                                            val chatVm: GeminiChatViewModel = viewModel()
-                                            HtmlGeminiChatScreen(
-                                                viewModel = chatVm,
-                                                uiConfig = uiConfig,
-                                                isArabic = isArLocal,
-                                                onBack = { activeTab = "home"; vm.setSettingsOpen(false) }
-                                            )
-                                        }
-                                        "settings" -> HtmlSettingsScreen(
-                                            viewModel = vm,
-                                            onClose = { activeTab = "home"; vm.setSettingsOpen(false) },
-                                            onOpenAbout = { navController.navigate("about") { launchSingleTop = true } },
-                                            onOpenCustomize = { navController.navigate("adaptive_feedback") { launchSingleTop = true } },
-                                            onOpenAppLock = { navController.navigate("app_lock") { launchSingleTop = true } }
-                                        )
                                     }
                                 }
                             }

@@ -17,13 +17,28 @@ import org.robolectric.annotation.Config
 class ExampleUnitTest {
 
     @Test
-    fun usesThePinnedGeminiModel() {
-        assertEquals("gemini-3.6-flash", GeminiRepository.MODEL_ID)
+    fun usesDynamicModelsDiscoveryEndpoint() {
+        assertTrue(GeminiRepository.MODELS_ENDPOINT.endsWith("/v1beta/models"))
     }
 
     @Test
-    fun usesTheInteractionsEndpoint() {
-        assertTrue(GeminiRepository.ENDPOINT.endsWith("/v1beta/interactions"))
+    fun extractsTextFromGenerateContentAndIgnoresThoughtParts() {
+        val response = """
+            {
+              "candidates": [
+                {
+                  "content": {
+                    "parts": [
+                      {"text": "internal reasoning", "thought": true},
+                      {"text": "First answer."},
+                      {"text": "Second line."}
+                    ]
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+        assertEquals("First answer.\nSecond line.", GeminiRepository.extractGenerateContentText(response))
     }
 
     @Test

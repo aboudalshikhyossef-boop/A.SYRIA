@@ -146,6 +146,7 @@ fun HtmlGlossaryScreen(
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
             setBackgroundColor(HtmlThemePrefs.backgroundColor(isAmber))
+            visibility = View.INVISIBLE
             overScrollMode = View.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
@@ -233,12 +234,18 @@ fun HtmlGlossaryScreen(
                     super.onPageFinished(view, url)
                     ViewCompat.requestApplyInsets(view)
                     applyInsetsToPage(view)
-                    view.evaluateJavascript(HtmlThemePrefs.applyThemeJs(HtmlThemePrefs.isAmber(context)), null)
-                    view.evaluateJavascript(
-                        "window.__setPage && window.__setPage(${latestPayload});",
-                        null
-                    )
-                    pageLoaded = true
+                    val initScript = buildString {
+                        append(HtmlThemePrefs.applyThemeJs(HtmlThemePrefs.isAmber(context)))
+                        append("window.__setPage && window.__setPage(")
+                        append(latestPayload)
+                        append(");")
+                    }
+                    view.evaluateJavascript(initScript) {
+                        pageLoaded = true
+                        if (view.visibility != View.VISIBLE) {
+                            view.visibility = View.VISIBLE
+                        }
+                    }
                 }
             }
 

@@ -15,6 +15,7 @@ import com.example.ui.viewmodel.DashboardViewModel
 import com.example.ui.viewmodel.PrayerViewModel
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 data class LibraryItem(
@@ -27,6 +28,101 @@ data class LibraryItem(
     val reference: String = "",
     val sourceUrl: String = ""
 )
+
+internal data class QiblaCompassGuidance(
+    val qiblaDegrees: Int,
+    val headingDegrees: Int?,
+    val deltaDegrees: Int?,
+    val isAligned: Boolean,
+    val summaryLabel: String,
+    val detailLabel: String
+)
+
+internal fun normalizeBearingDegrees(degrees: Double): Int {
+    if (!degrees.isFinite()) return 0
+    return (((degrees % 360.0) + 360.0) % 360.0).roundToInt() % 360
+}
+
+internal fun shortestSignedTurnDegrees(fromHeadingDeg: Int, toTargetDeg: Int): Int {
+    var diff = ((toTargetDeg - fromHeadingDeg) % 360 + 540) % 360 - 180
+    if (diff == -180) diff = 180
+    return diff
+}
+
+internal fun computeQiblaCompassGuidance(
+    qiblaDegrees: Double,
+    azimuthDegrees: Float,
+    hasCompassSensors: Boolean,
+    hasOrientationReading: Boolean,
+    isArabic: Boolean
+): QiblaCompassGuidance {
+    val qibla = normalizeBearingDegrees(qiblaDegrees)
+    if (!hasCompassSensors) {
+        return QiblaCompassGuidance(
+            qiblaDegrees = qibla,
+            headingDegrees = null,
+            deltaDegrees = null,
+            isAligned = false,
+            summaryLabel = if (isArabic) "القبلة $qibla°" else "Qibla $qibla°",
+            detailLabel = if (isArabic) {
+                "حسّاس البوصلة غير متوفر على هذا الجهاز. اتجه نحو $qibla° مع عقارب الساعة من الشمال."
+            } else {
+                "Compass sensor unavailable on this device. Face $qibla° clockwise from North."
+            }
+        )
+    }
+    if (!hasOrientationReading || !azimuthDegrees.isFinite()) {
+        return QiblaCompassGuidance(
+            qiblaDegrees = qibla,
+            headingDegrees = null,
+            deltaDegrees = null,
+            isAligned = false,
+            summaryLabel = if (isArabic) "القبلة $qibla° · قيد القراءة" else "Qibla $qibla° · Reading",
+            detailLabel = if (isArabic) {
+                "حرّك الهاتف بشكل رقم 8 لمعايرة البوصلة الحية — اتجاه القبلة $qibla° من الشمال."
+            } else {
+                "Move your phone in a figure-8 to calibrate live heading — Qibla is $qibla° from North."
+            }
+        )
+    }
+
+    val heading = normalizeBearingDegrees(azimuthDegrees.toDouble())
+    val delta = shortestSignedTurnDegrees(heading, qibla)
+    val absDelta = abs(delta)
+    val aligned = absDelta <= 5
+
+    val summary = when {
+        aligned -> if (isArabic) "متجه نحو القبلة ✓" else "Aligned with Qibla ✓"
+        delta > 0 -> if (isArabic) "استدر يميناً $absDelta°" else "Turn right $absDelta°"
+        else -> if (isArabic) "استدر يساراً $absDelta°" else "Turn left $absDelta°"
+    }
+    val detail = when {
+        aligned -> if (isArabic) {
+            "اتجاهك الحالي $heading° يطابق القبلة ($qibla°)."
+        } else {
+            "Current heading $heading° matches Qibla ($qibla°)."
+        }
+        delta > 0 -> if (isArabic) {
+            "اتجاهك الحالي $heading° · القبلة $qibla° · أدر الهاتف $absDelta° لليمين."
+        } else {
+            "Current heading $heading° · Qibla $qibla° · Turn $absDelta° right."
+        }
+        else -> if (isArabic) {
+            "اتجاهك الحالي $heading° · القبلة $qibla° · أدر الهاتف $absDelta° لليسار."
+        } else {
+            "Current heading $heading° · Qibla $qibla° · Turn $absDelta° left."
+        }
+    }
+
+    return QiblaCompassGuidance(
+        qiblaDegrees = qibla,
+        headingDegrees = heading,
+        deltaDegrees = delta,
+        isAligned = aligned,
+        summaryLabel = summary,
+        detailLabel = detail
+    )
+}
 
 internal fun isSafeExternalHttpsUrl(raw: String): Boolean {
     val uri = runCatching { Uri.parse(raw.trim()) }.getOrNull() ?: return false
@@ -44,25 +140,50 @@ internal fun buildLibraryPagePayload(
     nextPrayerCountdown: String,
     nextPrayerProgress: Float,
     qiblaDirection: Double,
-    allPrayerTimes: List<Pair<String, String>>
+    allPrayerTimes: List<Pair<String, String>>,
+    hasCompassSensors: Boolean = false,
+    hasOrientationReading: Boolean = false,
+    azimuthDegrees: Float = 0f
 ): JSONObject {
+    val qiblaGuidance = computeQiblaCompassGuidance(
+        qiblaDegrees = qiblaDirection,
+        azimuthDegrees = azimuthDegrees,
+        hasCompassSensors = hasCompassSensors,
+        hasOrientationReading = hasOrientationReading,
+        isArabic = isArabic
+    )
+    val displayNextPrayer = localizePrayerLabel(nextPrayerName, isArabic)
+
     val blocks = JSONArray().apply {
         put(
             pageBlock("gauge") {
                 put("icon", "book")
                 put("percent", (nextPrayerProgress * 100f).roundToInt().coerceIn(0, 100))
-                put("title", "$nextPrayerName · $nextPrayerTime")
+                put("title", "$displayNextPrayer · $nextPrayerTime")
                 put(
                     "subtitle",
-                    "$nextPrayerCountdown · ${if (isArabic) "القبلة" else "Qibla"} ${qiblaDirection.roundToInt()}°"
+                    "$nextPrayerCountdown · ${qiblaGuidance.summaryLabel}"
                 )
             }
         )
+        put(
+            pageBlock("note") {
+                put("icon", "learn")
+                put(
+                    "title",
+                    if (isArabic) "بوصلة القبلة الحية (${qiblaGuidance.qiblaDegrees}°)"
+                    else "Live Qibla Compass (${qiblaGuidance.qiblaDegrees}°)"
+                )
+                put("text", qiblaGuidance.detailLabel)
+            }
+        )
         if (allPrayerTimes.isNotEmpty()) {
-            val summary = allPrayerTimes.joinToString("  ·  ") { (name, time) -> "$name $time" }
+            val summary = allPrayerTimes.joinToString("  ·  ") { (name, time) ->
+                "${localizePrayerLabel(name, isArabic)} $time"
+            }
             put(
                 pageBlock("note") {
-                    put("icon", "learn")
+                    put("icon", "book")
                     put("title", if (isArabic) "مواقيت الصلاة اليوم" else "Today's prayer schedule")
                     put("text", summary)
                 }
@@ -145,6 +266,11 @@ fun HtmlLibraryScreen(
     val nextPrayerProgress by prayerViewModel.nextPrayerProgress.collectAsState()
     val qiblaDirection by prayerViewModel.qiblaDirection.collectAsState()
     val prayerTimes by prayerViewModel.allPrayerTimes.collectAsState()
+    val hasCompassSensors by viewModel.hasCompassSensors.collectAsState()
+    val hasOrientationReading by viewModel.hasOrientationReading.collectAsState()
+    val rawAzimuth by viewModel.azimuth.collectAsState()
+    // Quantize live heading updates to 3-degree steps to keep reading smooth while still responsive.
+    val quantizedAzimuth = remember(rawAzimuth) { ((rawAzimuth.roundToInt() / 3) * 3).toFloat() }
     val isAmber = remember(context) { HtmlThemePrefs.isAmber(context) }
 
     val allData = remember(context) { loadLibraryData(context) }
@@ -167,7 +293,7 @@ fun HtmlLibraryScreen(
     val payload = remember(
         isArabic, selectedTab, searchQuery, expandedKey, displayedItems,
         nextPrayerName, nextPrayerTime, nextPrayerCountdown, nextPrayerProgress,
-        qiblaDirection, prayerTimes
+        qiblaDirection, prayerTimes, hasCompassSensors, hasOrientationReading, quantizedAzimuth
     ) {
         buildLibraryPagePayload(
             isArabic = isArabic,
@@ -180,7 +306,10 @@ fun HtmlLibraryScreen(
             nextPrayerCountdown = nextPrayerCountdown,
             nextPrayerProgress = nextPrayerProgress,
             qiblaDirection = qiblaDirection.toDouble(),
-            allPrayerTimes = prayerTimes.toList()
+            allPrayerTimes = prayerTimes.toList(),
+            hasCompassSensors = hasCompassSensors,
+            hasOrientationReading = hasOrientationReading,
+            azimuthDegrees = quantizedAzimuth
         )
     }
 

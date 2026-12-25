@@ -150,6 +150,18 @@ private class HomeJsBridge(
     fun onDialTabChanged(index: Int) = onTabChanged(index)
 }
 
+internal fun localizePrayerLabel(name: String, isArabic: Boolean): String {
+    return when (name.trim()) {
+        "الفجر", "FAJR", "Fajr" -> if (isArabic) "الفجر" else "Fajr"
+        "الشروق", "SUNRISE", "Sunrise" -> if (isArabic) "الشروق" else "Sunrise"
+        "الظهر", "DHUHR", "Dhuhr" -> if (isArabic) "الظهر" else "Dhuhr"
+        "العصر", "ASR", "Asr" -> if (isArabic) "العصر" else "Asr"
+        "المغرب", "MAGHRIB", "Maghrib" -> if (isArabic) "المغرب" else "Maghrib"
+        "العشاء", "ISHA", "Isha" -> if (isArabic) "العشاء" else "Isha"
+        else -> name
+    }
+}
+
 /**
  * Replaces the Compose `DashboardScreen` home surface with the exact `#home` and
  * `#dial` astrolabe wheel from `assets/ui/index.html`, wired to real ViewModel state,
@@ -163,7 +175,8 @@ fun HtmlHomeScreen(
     onOpenTab: (String) -> Unit,
     onOpenRoute: (String) -> Unit,
     onOpenVault: () -> Unit,
-    onLockApp: () -> Unit
+    onLockApp: () -> Unit,
+    isScreenActive: Boolean = true
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -219,54 +232,220 @@ fun HtmlHomeScreen(
     val latestOpenRoute by rememberUpdatedState(onOpenRoute)
     val latestOpenVault by rememberUpdatedState(onOpenVault)
     val latestLockApp by rememberUpdatedState(onLockApp)
+    val latestScreenActive by rememberUpdatedState(isScreenActive)
 
     fun buildHomePayloadJson(): JSONObject {
-        val themeSubtitle = if (isAmber) "العنبر (مفعّل)" else "الكوبالت (مفعّل)"
-        val pinSubtitle = if (appPinEnabled) "مفعّل · تعديل أو إيقاف" else "غير مفعّل · إنشاء رمز"
+        val themeSubtitle = if (isArabic) {
+            if (isAmber) "العنبر (مفعّل)" else "الكوبالت (مفعّل)"
+        } else {
+            if (isAmber) "Amber (Active)" else "Cobalt (Active)"
+        }
+        val pinSubtitle = if (isArabic) {
+            if (appPinEnabled) "مفعّل · تعديل أو إيقاف" else "غير مفعّل · إنشاء رمز"
+        } else {
+            if (appPinEnabled) "Enabled · change or turn off" else "Off · create a PIN"
+        }
         val qiblaDeg = qiblaDirection.roundToInt()
+        val displayPrayerName = localizePrayerLabel(nextPrayerName, isArabic)
         val verseText = if (isArabic) ambientInsight.verseArabic else ambientInsight.verseTranslation
         val versePreview = verseText.replace('\n', ' ').trim().take(72) +
             if (verseText.length > 72) "…" else ""
 
         val homeRows = JSONArray().apply {
-            put(rowJson("prayer", "book", "مواقيت الصلاة", "$nextPrayerName $nextPrayerTime · $nextPrayerCountdown"))
-            put(rowJson("prayer", "learn", "اتجاه القبلة", "$qiblaDeg° من الشمال"))
-            put(rowJson("link_scanner", "shield", "فاحص الروابط", "تحليل بنية الروابط المشبوهة"))
-            put(rowJson("network_info", "set", "حالة الشبكة", "$connectionType · $ipAddress · $batteryPct%"))
-            put(rowJson("library", "book", "آية وتأمل", "$versePreview (${ambientInsight.verseReference})"))
+            put(
+                rowJson(
+                    "prayer",
+                    "book",
+                    if (isArabic) "مواقيت الصلاة" else "Prayer Times",
+                    "$displayPrayerName $nextPrayerTime · $nextPrayerCountdown"
+                )
+            )
+            put(
+                rowJson(
+                    "prayer",
+                    "learn",
+                    if (isArabic) "اتجاه القبلة" else "Qibla Direction",
+                    if (isArabic) "$qiblaDeg° من الشمال" else "$qiblaDeg° from North"
+                )
+            )
+            put(
+                rowJson(
+                    "link_scanner",
+                    "shield",
+                    if (isArabic) "فاحص الروابط" else "Link Scanner",
+                    if (isArabic) "تحليل بنية الروابط المشبوهة" else "Inspect suspicious URL structure"
+                )
+            )
+            put(
+                rowJson(
+                    "network_info",
+                    "set",
+                    if (isArabic) "حالة الشبكة" else "Network Status",
+                    "$connectionType · $ipAddress · $batteryPct%"
+                )
+            )
+            put(
+                rowJson(
+                    "library",
+                    "book",
+                    if (isArabic) "آية وتأمل" else "Verse & Reflection",
+                    "$versePreview (${ambientInsight.verseReference})"
+                )
+            )
         }
 
         val tabRows = JSONObject().apply {
             put("1", JSONArray().apply {
-                put(rowJson("library", "book", "المكتبة والأدعية", "الأدعية والأحاديث والمصادر الموثقة"))
-                put(rowJson("prayer", "learn", "مواقيت الصلاة والقبلة", "$nextPrayerName $nextPrayerTime · القبلة $qiblaDeg°"))
-                put(rowJson("resources", "book", "المصادر والأدلة", "مراجع وأدلة مختارة"))
+                put(
+                    rowJson(
+                        "library",
+                        "book",
+                        if (isArabic) "المكتبة والأدعية" else "Duas & Hadiths",
+                        if (isArabic) "الأدعية والأحاديث والمصادر الموثقة" else "Duas, hadiths, and verified sources"
+                    )
+                )
+                put(
+                    rowJson(
+                        "prayer",
+                        "learn",
+                        if (isArabic) "مواقيت الصلاة والقبلة" else "Prayer & Live Qibla",
+                        if (isArabic) "$displayPrayerName $nextPrayerTime · القبلة $qiblaDeg°"
+                        else "$displayPrayerName $nextPrayerTime · Qibla $qiblaDeg°"
+                    )
+                )
+                put(
+                    rowJson(
+                        "resources",
+                        "book",
+                        if (isArabic) "المصادر والأدلة" else "Security Resources",
+                        if (isArabic) "مراجع وأدلة مختارة" else "Curated references and tools"
+                    )
+                )
             })
             put("2", JSONArray().apply {
-                put(rowJson("vault", "shield", "خزنة الملفات", "ملفات وملاحظات مشفّرة محلياً"))
-                put(rowJson("link_scanner", "shield", "فاحص الروابط", "تحليل الروابط المشبوهة دون فتحها"))
-                put(rowJson("app_lock", "shield", "رمز القفل", pinSubtitle))
-                put(rowJson("checklist", "shield", "قائمة التحقق الأمني", "خطوات حماية عملية يومية"))
+                put(
+                    rowJson(
+                        "vault",
+                        "shield",
+                        if (isArabic) "خزنة الملفات" else "Secure Vault",
+                        if (isArabic) "ملفات وملاحظات مشفّرة محلياً" else "Locally encrypted files and notes"
+                    )
+                )
+                put(
+                    rowJson(
+                        "link_scanner",
+                        "shield",
+                        if (isArabic) "فاحص الروابط" else "Link Scanner",
+                        if (isArabic) "تحليل الروابط المشبوهة دون فتحها" else "Check suspicious links safely"
+                    )
+                )
+                put(
+                    rowJson(
+                        "app_lock",
+                        "shield",
+                        if (isArabic) "رمز القفل" else "App Lock PIN",
+                        pinSubtitle
+                    )
+                )
+                put(
+                    rowJson(
+                        "checklist",
+                        "shield",
+                        if (isArabic) "قائمة التحقق الأمني" else "Security Checklist",
+                        if (isArabic) "خطوات حماية عملية يومية" else "Daily practical protection steps"
+                    )
+                )
             })
             put("3", JSONArray().apply {
-                put(rowJson("chat", "chat", "سؤال جديد", "ابدأ محادثة مع المساعد"))
-                put(rowJson("chat", "chat", "شرح نص", "ألصق نصاً لتبسيطه وشرحه"))
-                put(rowJson("chat", "chat", "المحادثات", "استعرض المحادثات المحفوظة"))
+                put(
+                    rowJson(
+                        "chat",
+                        "chat",
+                        if (isArabic) "سؤال جديد" else "New Question",
+                        if (isArabic) "ابدأ محادثة مع المساعد" else "Start a conversation with AI"
+                    )
+                )
+                put(
+                    rowJson(
+                        "chat",
+                        "chat",
+                        if (isArabic) "شرح نص" else "Explain Text",
+                        if (isArabic) "ألصق نصاً لتبسيطه وشرحه" else "Paste text to simplify and clarify"
+                    )
+                )
+                put(
+                    rowJson(
+                        "chat",
+                        "chat",
+                        if (isArabic) "المحادثات" else "Conversations",
+                        if (isArabic) "استعرض المحادثات المحفوظة" else "Review saved conversations"
+                    )
+                )
             })
             put("4", JSONArray().apply {
-                put(rowJson("academy", "learn", "الأكاديمية والتدريب", "سيناريوهات وتحديات أمنية"))
-                put(rowJson("glossary", "book", "قاموس الأمن السيبراني", "مصطلحات الحماية والتشفير"))
-                put(rowJson("checklist", "shield", "قائمة التحقق الأمني", "مراجعة إجراءات الأمان"))
+                put(
+                    rowJson(
+                        "academy",
+                        "learn",
+                        if (isArabic) "الأكاديمية والتدريب" else "Cyber Academy",
+                        if (isArabic) "سيناريوهات وتحديات أمنية" else "Interactive security scenarios"
+                    )
+                )
+                put(
+                    rowJson(
+                        "glossary",
+                        "book",
+                        if (isArabic) "قاموس الأمن السيبراني" else "Security Glossary",
+                        if (isArabic) "مصطلحات الحماية والتشفير" else "Privacy and encryption terms"
+                    )
+                )
+                put(
+                    rowJson(
+                        "checklist",
+                        "shield",
+                        if (isArabic) "قائمة التحقق الأمني" else "Security Checklist",
+                        if (isArabic) "مراجعة إجراءات الأمان" else "Review protection habits"
+                    )
+                )
             })
             put("5", JSONArray().apply {
-                put(rowJson("toggle_theme", "set", "المظهر", themeSubtitle))
-                put(rowJson("settings", "set", "اللغة والإعدادات", "تغيير اللغة والمفتاح والإعدادات"))
-                put(rowJson("adaptive_feedback", "set", "تخصيص الواجهة", "اقتراح تعديلات للواجهة"))
-                put(rowJson("about", "book", "حول التطبيق", "معلومات A.SYRIA"))
+                put(
+                    rowJson(
+                        "toggle_theme",
+                        "set",
+                        if (isArabic) "المظهر" else "Appearance",
+                        themeSubtitle
+                    )
+                )
+                put(
+                    rowJson(
+                        "settings",
+                        "set",
+                        if (isArabic) "اللغة والإعدادات" else "Language & Settings",
+                        if (isArabic) "تغيير اللغة والمفتاح والإعدادات" else "Change language, alerts, and keys"
+                    )
+                )
+                put(
+                    rowJson(
+                        "adaptive_feedback",
+                        "set",
+                        if (isArabic) "تخصيص الواجهة" else "UI Customizer",
+                        if (isArabic) "اقتراح تعديلات للواجهة" else "Suggest interface adjustments"
+                    )
+                )
+                put(
+                    rowJson(
+                        "about",
+                        "book",
+                        if (isArabic) "حول التطبيق" else "About App",
+                        if (isArabic) "معلومات A.SYRIA" else "About A.SYRIA"
+                    )
+                )
             })
         }
 
         return JSONObject().apply {
+            put("isArabic", isArabic)
             put("gaugePercent", posture.percent)
             put("gaugeTitle", posture.title)
             put("gaugeSubtitle", posture.subtitle)
@@ -291,6 +470,7 @@ fun HtmlHomeScreen(
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
             setBackgroundColor(HtmlThemePrefs.backgroundColor(isAmber))
+            visibility = View.INVISIBLE
             overScrollMode = View.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
@@ -448,10 +628,21 @@ fun HtmlHomeScreen(
                     ViewCompat.requestApplyInsets(view)
                     applyInsetsToPage(view)
                     val savedAmber = HtmlThemePrefs.isAmber(context)
-                    view.evaluateJavascript(HtmlThemePrefs.applyThemeJs(savedAmber), null)
-                    view.evaluateJavascript("go('home')", null)
-                    pageLoaded = true
-                    pushHomeData(view)
+                    val initScript = buildString {
+                        append(HtmlThemePrefs.applyThemeJs(savedAmber))
+                        append("window.__setLocale && window.__setLocale(${latestArabic});")
+                        append("go('home');")
+                        append("window.__setHomeData && window.__setHomeData(")
+                        append(buildHomePayloadJson().toString())
+                        append(");")
+                    }
+                    view.evaluateJavascript(initScript) {
+                        pageLoaded = true
+                        val targetVisibility = if (latestScreenActive) View.VISIBLE else View.INVISIBLE
+                        if (view.visibility != targetVisibility) {
+                            view.visibility = targetVisibility
+                        }
+                    }
                 }
             }
 
@@ -461,7 +652,33 @@ fun HtmlHomeScreen(
 
     pushHomeData = { view ->
         val json = buildHomePayloadJson().toString()
-        view.evaluateJavascript("window.__setHomeData && window.__setHomeData($json);", null)
+        view.evaluateJavascript(
+            "window.__setLocale && window.__setLocale($isArabic);window.__setHomeData && window.__setHomeData($json);",
+            null
+        )
+    }
+
+    LaunchedEffect(pageLoaded, isScreenActive) {
+        if (pageLoaded) {
+            val targetVisibility = if (isScreenActive) View.VISIBLE else View.INVISIBLE
+            if (webView.visibility != targetVisibility) {
+                webView.visibility = targetVisibility
+            }
+            if (isScreenActive) {
+                webView.onResume()
+                val savedAmber = HtmlThemePrefs.isAmber(context)
+                if (savedAmber != isAmber) {
+                    isAmber = savedAmber
+                }
+                webView.setBackgroundColor(HtmlThemePrefs.backgroundColor(savedAmber))
+                webView.evaluateJavascript(
+                    "${HtmlThemePrefs.applyThemeJs(savedAmber)}window.__setLocale && window.__setLocale($isArabic);",
+                    null
+                )
+            } else {
+                webView.onPause()
+            }
+        }
     }
 
     LaunchedEffect(
@@ -473,8 +690,8 @@ fun HtmlHomeScreen(
         }
     }
 
-    // Pressing Back on any secondary dial tab (1..5) returns smoothly to tab 0 (الرئيسية).
-    BackHandler(enabled = selectedDialTab != 0) {
+    // Pressing Back on any secondary dial tab (1..5) returns smoothly to tab 0 (Home).
+    BackHandler(enabled = isScreenActive && selectedDialTab != 0) {
         webView.evaluateJavascript("pick(0)", null)
     }
 
@@ -483,7 +700,7 @@ fun HtmlHomeScreen(
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
                     deviceSecure = isDeviceSecureNow()
-                    webView.onResume()
+                    if (latestScreenActive) webView.onResume()
                 }
                 Lifecycle.Event.ON_PAUSE -> webView.onPause()
                 else -> Unit

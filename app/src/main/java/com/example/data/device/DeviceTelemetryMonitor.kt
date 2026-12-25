@@ -9,9 +9,12 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.hardware.display.DisplayManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
+import android.view.Display
+import android.view.Surface
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +45,14 @@ internal class DeviceTelemetryMonitor(
 
     private val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private val magnetometer = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+    private val displayManager =
+        appContext.getSystemService(DisplayManager::class.java)
+
+    private val _hasCompassSensors = MutableStateFlow(accelerometer != null && magnetometer != null)
+    val hasCompassSensors: StateFlow<Boolean> = _hasCompassSensors.asStateFlow()
+
+    private val _hasOrientationReading = MutableStateFlow(false)
+    val hasOrientationReading: StateFlow<Boolean> = _hasOrientationReading.asStateFlow()
 
     private val _roll = MutableStateFlow(0f)
     val roll: StateFlow<Float> = _roll.asStateFlow()
@@ -123,6 +134,7 @@ internal class DeviceTelemetryMonitor(
         if (!sensorsRegistered) return
         sensorManager.unregisterListener(this)
         sensorsRegistered = false
+        _hasOrientationReading.value = false
         gravity = null
         geomagnetic = null
     }
@@ -174,10 +186,20 @@ internal class DeviceTelemetryMonitor(
                 geomagneticValues
             )
         ) {
+            val remappedMatrix = FloatArray(9)
+            val rotation = displayManager?.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_0
+            val (axisX, axisY) = when (rotation) {
+                Surface.ROTATION_90 -> SensorManager.AXIS_Y to SensorManager.AXIS_MINUS_X
+                Surface.ROTATION_180 -> SensorManager.AXIS_MINUS_X to SensorManager.AXIS_MINUS_Y
+                Surface.ROTATION_270 -> SensorManager.AXIS_MINUS_Y to SensorManager.AXIS_X
+                else -> SensorManager.AXIS_X to SensorManager.AXIS_Y
+            }
+            SensorManager.remapCoordinateSystem(rotationMatrix, axisX, axisY, remappedMatrix)
             val orientation = FloatArray(3)
-            SensorManager.getOrientation(rotationMatrix, orientation)
+            SensorManager.getOrientation(remappedMatrix, orientation)
             _azimuth.value =
                 (Math.toDegrees(orientation[0].toDouble()).toFloat() + 360f) % 360f
+            _hasOrientationReading.value = true
         }
     }
 

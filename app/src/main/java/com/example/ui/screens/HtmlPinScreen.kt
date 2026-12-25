@@ -472,7 +472,7 @@ private fun HtmlPinWebViewHost(
         }
     }
 
-    pushPinUi = { view ->
+    fun buildPinUiScript(): String {
         val title = buildPinTitle(latestMode, latestArabic)
         val subtitle = buildPinSubtitle(
             mode = latestMode,
@@ -491,9 +491,14 @@ private fun HtmlPinWebViewHost(
         } else {
             "null"
         }
-        val js = "window.__setPinUi && window.__setPinUi($digitCount,${JSONObject.quote(subtitle)},${JSONObject.quote(title)},$percentJs);"
-        view.evaluateJavascript(js, null)
+        return "window.__setPinUi && window.__setPinUi($digitCount,${JSONObject.quote(subtitle)},${JSONObject.quote(title)},$percentJs);"
     }
+
+    pushPinUi = { view ->
+        view.evaluateJavascript(buildPinUiScript(), null)
+    }
+
+    val isAmber = remember(context) { HtmlThemePrefs.isAmber(context) }
 
     val webView = remember(context, assetLoader) {
         WebView(context).apply {
@@ -501,7 +506,8 @@ private fun HtmlPinWebViewHost(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
-            setBackgroundColor(HtmlThemePrefs.backgroundColor(HtmlThemePrefs.isAmber(context)))
+            setBackgroundColor(HtmlThemePrefs.backgroundColor(isAmber))
+            visibility = View.INVISIBLE
             overScrollMode = View.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
@@ -633,10 +639,17 @@ private fun HtmlPinWebViewHost(
                     super.onPageFinished(view, url)
                     ViewCompat.requestApplyInsets(view)
                     applyInsetsToPage(view)
-                    view.evaluateJavascript(HtmlThemePrefs.applyThemeJs(HtmlThemePrefs.isAmber(context)), null)
-                    view.evaluateJavascript("go('pin')", null)
-                    pageLoaded = true
-                    pushPinUi(view)
+                    val initScript = buildString {
+                        append(HtmlThemePrefs.applyThemeJs(HtmlThemePrefs.isAmber(context)))
+                        append("go('pin');")
+                        append(buildPinUiScript())
+                    }
+                    view.evaluateJavascript(initScript) {
+                        pageLoaded = true
+                        if (view.visibility != View.VISIBLE) {
+                            view.visibility = View.VISIBLE
+                        }
+                    }
                 }
             }
 
@@ -673,7 +686,7 @@ private fun HtmlPinWebViewHost(
         factory = { webView },
         modifier = Modifier
             .fillMaxSize()
-            .background(ComposeColor(0xFF070D2B))
+            .background(ComposeColor(HtmlThemePrefs.backgroundColor(isAmber)))
             .testTag(if (isLockOverlay) "html_pin_lock_webview" else "html_pin_entry_webview")
             .semantics {
                 contentDescription = if (isLockOverlay) "A.SYRIA app lock screen" else "A.SYRIA PIN setup screen"

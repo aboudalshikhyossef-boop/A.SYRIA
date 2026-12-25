@@ -24,6 +24,9 @@ class SovereignDataStore(private val context: Context) {
         val OPERATOR_NAME       = stringPreferencesKey("operator_name")
         val NEURAL_ROLE         = stringPreferencesKey("neural_role")
         val GEMINI_API_KEY      = stringPreferencesKey("gemini_api_key")
+        val GEMINI_SELECTED_MODEL = stringPreferencesKey("gemini_selected_model")
+        val GEMINI_MODEL_FREE_VERIFIED = booleanPreferencesKey("gemini_model_free_verified")
+        val GEMINI_VERIFIED_AT_MS = longPreferencesKey("gemini_verified_at_ms")
         val PROJECT_NAME        = stringPreferencesKey("project_name")
         val PROJECT_ID          = stringPreferencesKey("project_id")
         val PROJECT_NUMBER      = stringPreferencesKey("project_number")
@@ -59,6 +62,9 @@ class SovereignDataStore(private val context: Context) {
         runCatching { SovereigntyCipher.decryptSecret(it[GEMINI_API_KEY]) }
             .getOrDefault("")
     }
+    val geminiSelectedModel: Flow<String> = context.dataStore.data.map { it[GEMINI_SELECTED_MODEL] ?: "" }
+    val geminiModelFreeVerified: Flow<Boolean> = context.dataStore.data.map { it[GEMINI_MODEL_FREE_VERIFIED] ?: false }
+    val geminiVerifiedAtMillis: Flow<Long> = context.dataStore.data.map { it[GEMINI_VERIFIED_AT_MS] ?: 0L }
     val projectName: Flow<String>   = context.dataStore.data.map { it[PROJECT_NAME]   ?: "" }
     val projectId: Flow<String>     = context.dataStore.data.map { it[PROJECT_ID]     ?: "" }
     val projectNumber: Flow<String> = context.dataStore.data.map { it[PROJECT_NUMBER] ?: "" }
@@ -101,6 +107,41 @@ class SovereignDataStore(private val context: Context) {
     suspend fun saveNeuralRole(role: String)   { context.dataStore.edit { it[NEURAL_ROLE]   = role } }
      suspend fun saveGeminiApiKey(key: String) {
         context.dataStore.edit { it[GEMINI_API_KEY] = SovereigntyCipher.encryptSecret(key) }
+    }
+
+    suspend fun saveVerifiedGeminiConfig(
+        apiKey: String,
+        modelId: String,
+        freeTierVerified: Boolean,
+        verifiedAtMillis: Long
+    ) {
+        context.dataStore.edit { prefs ->
+            prefs[GEMINI_API_KEY] = SovereigntyCipher.encryptSecret(apiKey)
+            prefs[GEMINI_SELECTED_MODEL] = modelId
+            prefs[GEMINI_MODEL_FREE_VERIFIED] = freeTierVerified
+            prefs[GEMINI_VERIFIED_AT_MS] = verifiedAtMillis
+        }
+    }
+
+    suspend fun saveVerifiedGeminiModelMeta(
+        modelId: String,
+        freeTierVerified: Boolean,
+        verifiedAtMillis: Long
+    ) {
+        context.dataStore.edit { prefs ->
+            prefs[GEMINI_SELECTED_MODEL] = modelId
+            prefs[GEMINI_MODEL_FREE_VERIFIED] = freeTierVerified
+            prefs[GEMINI_VERIFIED_AT_MS] = verifiedAtMillis
+        }
+    }
+
+    suspend fun clearGeminiConfig() {
+        context.dataStore.edit { prefs ->
+            prefs.remove(GEMINI_API_KEY)
+            prefs.remove(GEMINI_SELECTED_MODEL)
+            prefs.remove(GEMINI_MODEL_FREE_VERIFIED)
+            prefs.remove(GEMINI_VERIFIED_AT_MS)
+        }
     }
 
     /** Encrypts a legacy plaintext API key once, without interrupting existing readers. */

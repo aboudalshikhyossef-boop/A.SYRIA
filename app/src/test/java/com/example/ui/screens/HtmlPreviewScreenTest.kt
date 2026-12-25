@@ -116,6 +116,11 @@ class HtmlPreviewScreenTest {
         assertFalse("External https:// URL must not appear", html.contains("https://"))
         assertTrue("Host override must hide .tools", html.contains(".tools{display:none}"))
         assertTrue("Host override must make #phone full-screen borderless", html.contains("#phone{width:100%;height:100%;min-height:0;border-radius:0;border:0}"))
+        assertTrue("WebView tap highlight must be transparent on buttons", html.contains("-webkit-tap-highlight-color:transparent"))
+        assertTrue("Keyboard focus-visible outline must remain preserved", html.contains("button:focus-visible{outline:2px solid var(--b);outline-offset:2px}"))
+        assertFalse("Obsolete .rip animation must remain absent", html.contains("@keyframes rip"))
+        assertTrue("Pointer move glass highlight must remain active", html.contains("phone.addEventListener('pointermove',light)"))
+        assertTrue("Pointer down light and vibration must remain active", html.contains("navigator.vibrate?.(8)"))
 
         assertTrue("Splash button must call onSplashEnter()", html.contains("onclick=\"onSplashEnter()\""))
         assertTrue("Intro skip button must call onIntroSkip()", html.contains("onclick=\"onIntroSkip()\""))
@@ -127,6 +132,9 @@ class HtmlPreviewScreenTest {
         assertTrue("HTML must expose __triggerUnlockFlood", html.contains("window.__triggerUnlockFlood=function"))
         assertTrue("HTML must wire home lock button", html.contains("onclick=\"onHomeLock()\""))
         assertTrue("HTML must expose __setTheme", html.contains("window.__setTheme=function"))
+        assertTrue("HTML must expose __setLocale", html.contains("window.__setLocale=function"))
+        assertTrue("HTML must expose bilingual tabsAr and tabsEn", html.contains("tabsAr") && html.contains("tabsEn"))
+        assertTrue("HTML must expose bilingual introAr and introEn", html.contains("introAr") && html.contains("introEn"))
         assertTrue("HTML must expose __setHomeData", html.contains("window.__setHomeData=function"))
         assertTrue("HTML must route scan button to onScanNow", html.contains("window.AsyriaBridge.onScanNow()"))
 
@@ -291,11 +299,112 @@ class HtmlPreviewScreenTest {
             appPinEnabled = true,
             canScheduleExactAlarms = false,
             apiKeyStatus = masked,
-            apiKeyConfigured = true
+            apiKeyConfigured = true,
+            geminiStatus = com.example.data.remote.GeminiModelStatus(
+                phase = com.example.data.remote.GeminiConnectionPhase.CONNECTED,
+                selectedModelId = "gemini-2.5-flash",
+                freeTierVerified = true,
+                availableModelsCount = 3
+            ),
+            geminiVerificationMessage = "تم التحقق بنجاح · النموذج المختار: gemini-2.5-flash",
+            geminiVerificationSucceeded = true
         ).toString()
         assertFalse(settingsJson.contains("SECRET-KEY"))
         assertTrue(settingsJson.contains("request_exact_alarm"))
         assertTrue(settingsJson.contains("إشعارات الصلاة"))
+        assertTrue(settingsJson.contains("notif_prayer:FAJR"))
+        assertTrue(settingsJson.contains("notif_lead:10"))
+        assertTrue(settingsJson.contains("gemini-2.5-flash"))
+        assertTrue(settingsJson.contains("متصل وجاهز للاستخدام"))
+        assertTrue(settingsJson.contains("retest_api_key"))
+        assertTrue(settingsJson.contains("تحقق واتصل"))
+
+        val verifyingSettingsJson = buildSettingsPagePayload(
+            isArabic = false,
+            isAmber = false,
+            autoTheme = false,
+            appPinEnabled = false,
+            canScheduleExactAlarms = true,
+            apiKeyStatus = "Configured (••••3456)",
+            apiKeyConfigured = true,
+            isVerifyingGeminiKey = true
+        ).toString()
+        assertFalse(verifyingSettingsJson.contains("SECRET-KEY"))
+        assertTrue(verifyingSettingsJson.contains("Verifying connection..."))
+        assertTrue(verifyingSettingsJson.contains("\"disabled\":true"))
+
+        val unverifiedTierSettingsJson = buildSettingsPagePayload(
+            isArabic = false,
+            isAmber = false,
+            autoTheme = false,
+            appPinEnabled = false,
+            canScheduleExactAlarms = true,
+            apiKeyStatus = "Configured (••••3456)",
+            apiKeyConfigured = true,
+            geminiStatus = com.example.data.remote.GeminiModelStatus(
+                phase = com.example.data.remote.GeminiConnectionPhase.CONNECTED,
+                selectedModelId = "gemini-2.5-pro",
+                freeTierVerified = false,
+                availableModelsCount = 1
+            )
+        ).toString()
+        assertTrue(unverifiedTierSettingsJson.contains("Connected and ready"))
+        assertTrue(unverifiedTierSettingsJson.contains("billing and quota depend on your account"))
+        assertFalse(unverifiedTierSettingsJson.contains("Verified free-tier"))
+
+        assertEquals("الفجر", localizePrayerLabel("FAJR", isArabic = true))
+        assertEquals("Fajr", localizePrayerLabel("الفجر", isArabic = false))
+
+        val noSensor = computeQiblaCompassGuidance(
+            qiblaDegrees = 165.0,
+            azimuthDegrees = 0f,
+            hasCompassSensors = false,
+            hasOrientationReading = false,
+            isArabic = true
+        )
+        assertNull(noSensor.headingDegrees)
+        assertTrue(noSensor.detailLabel.contains("165°"))
+
+        val calibrating = computeQiblaCompassGuidance(
+            qiblaDegrees = 165.0,
+            azimuthDegrees = 0f,
+            hasCompassSensors = true,
+            hasOrientationReading = false,
+            isArabic = false
+        )
+        assertNull(calibrating.headingDegrees)
+        assertTrue(calibrating.detailLabel.contains("165°"))
+
+        val aligned = computeQiblaCompassGuidance(
+            qiblaDegrees = 165.0,
+            azimuthDegrees = 163f,
+            hasCompassSensors = true,
+            hasOrientationReading = true,
+            isArabic = true
+        )
+        assertTrue(aligned.isAligned)
+        assertEquals(2, aligned.deltaDegrees)
+
+        val wrapRight = computeQiblaCompassGuidance(
+            qiblaDegrees = 10.0,
+            azimuthDegrees = 350f,
+            hasCompassSensors = true,
+            hasOrientationReading = true,
+            isArabic = false
+        )
+        assertFalse(wrapRight.isAligned)
+        assertEquals(20, wrapRight.deltaDegrees)
+        assertTrue(wrapRight.summaryLabel.contains("Turn right 20°"))
+
+        val turnLeft = computeQiblaCompassGuidance(
+            qiblaDegrees = 150.0,
+            azimuthDegrees = 180f,
+            hasCompassSensors = true,
+            hasOrientationReading = true,
+            isArabic = false
+        )
+        assertEquals(-30, turnLeft.deltaDegrees)
+        assertTrue(turnLeft.summaryLabel.contains("Turn left 30°"))
 
         val chat = buildChatPagePayload(
             isArabic = true,

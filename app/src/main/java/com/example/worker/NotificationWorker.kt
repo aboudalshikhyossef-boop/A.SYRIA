@@ -5,8 +5,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.batoulapps.adhan.Coordinates
@@ -66,70 +68,78 @@ import java.util.Date
       }
 
       override suspend fun doWork(): Result {
-          if (!NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()) {
+          try {
+              if (!canPostNotifications()) {
+                  Log.i("A.SYRIA.NotifyWorker", "Notifications disabled or permission denied; skipping optional notification work")
+                  return Result.success()
+              }
+
+              val dataStore = SovereignDataStore(applicationContext)
+              val isAr = try {
+                  dataStore.isArabic.first()
+              } catch (cancelled: CancellationException) {
+                  throw cancelled
+              } catch (_: Exception) {
+                  java.util.Locale.getDefault().language == "ar"
+              }
+              val throttlePrefs = applicationContext.getSharedPreferences(PREFS_THROTTLE, Context.MODE_PRIVATE)
+              val nowMs = System.currentTimeMillis()
+
+              createNotificationChannels()
+
+              // Prayer alerts are scheduled independently by PrayerAlarmScheduler so they are not
+              // tied to WorkManager's 15-minute execution window.
+
+              // Read the encrypted Gemini key only after the independent prayer alerts have run.
+              val apiKey = try {
+                  dataStore.geminiApiKey.first()
+              } catch (cancelled: CancellationException) {
+                  throw cancelled
+              } catch (_: Exception) {
+                  ""
+              }
+
+              // Optional Gemini tip. Throttle attempts, not only successes, to avoid repeating
+              // paid requests every 15 minutes while the provider is unavailable.
+              val lastGeminiAttempt = throttlePrefs.getLong(KEY_LAST_GEMINI_ATTEMPT, 0L)
+              if (apiKey.isNotBlank() && nowMs - lastGeminiAttempt >= TWENTY_FOUR_HOURS_MS) {
+                  throttlePrefs.edit().putLong(KEY_LAST_GEMINI_ATTEMPT, nowMs).apply()
+                  try {
+                      val promptLocale = if (isAr) "Arabic" else "English"
+                      val prompt = "Provide one very brief (12 words max) practical cybersecurity tip in $promptLocale. Be direct. No intro."
+                      val res = geminiRepository.generateText(
+                          systemInstruction = "You are a concise cybersecurity educator.",
+                          input = prompt,
+                          apiKey = apiKey
+                      )
+                      if (res.isNotBlank()) {
+                          showNotification(
+                              title = if (isAr) "نصيحة أمنية يومية" else "Daily Security Tip",
+                              message = res.trim(),
+                              id = 1002,
+                              channelId = CHANNEL_SECURITY
+                          )
+                      }
+                  } catch (e: Exception) {
+                      if (e is CancellationException) throw e
+                      // A failed request is not retried on every 15-minute worker run.
+                  }
+              }
+
+              // 3. Daily Quranic Wisdom — throttled to once every 24 hours
+              val lastWisdom = throttlePrefs.getLong(KEY_LAST_WISDOM, 0L)
+              if (nowMs - lastWisdom >= TWENTY_FOUR_HOURS_MS) {
+                  sendDailyWisdom(isAr)
+                  throttlePrefs.edit().putLong(KEY_LAST_WISDOM, nowMs).apply()
+              }
+
+              return Result.success()
+          } catch (cancelled: CancellationException) {
+              throw cancelled
+          } catch (error: Exception) {
+              Log.e("A.SYRIA.NotifyWorker", "Optional notification worker failed; continuing safely", error)
               return Result.success()
           }
-
-          val dataStore = SovereignDataStore(applicationContext)
-          val isAr = try {
-              dataStore.isArabic.first()
-          } catch (cancelled: CancellationException) {
-              throw cancelled
-          } catch (_: Exception) {
-              java.util.Locale.getDefault().language == "ar"
-          }
-          val throttlePrefs = applicationContext.getSharedPreferences(PREFS_THROTTLE, Context.MODE_PRIVATE)
-          val nowMs = System.currentTimeMillis()
-
-          createNotificationChannels()
-
-          // Prayer alerts are scheduled independently by PrayerAlarmScheduler so they are not
-          // tied to WorkManager's 15-minute execution window.
-
-          // Read the encrypted Gemini key only after the independent prayer alerts have run.
-          val apiKey = try {
-              dataStore.geminiApiKey.first()
-          } catch (cancelled: CancellationException) {
-              throw cancelled
-          } catch (_: Exception) {
-              ""
-          }
-
-          // Optional Gemini tip. Throttle attempts, not only successes, to avoid repeating
-          // paid requests every 15 minutes while the provider is unavailable.
-          val lastGeminiAttempt = throttlePrefs.getLong(KEY_LAST_GEMINI_ATTEMPT, 0L)
-          if (apiKey.isNotBlank() && nowMs - lastGeminiAttempt >= TWENTY_FOUR_HOURS_MS) {
-              throttlePrefs.edit().putLong(KEY_LAST_GEMINI_ATTEMPT, nowMs).apply()
-              try {
-                  val promptLocale = if (isAr) "Arabic" else "English"
-                  val prompt = "Provide one very brief (12 words max) practical cybersecurity tip in $promptLocale. Be direct. No intro."
-                  val res = geminiRepository.generateText(
-                      systemInstruction = "You are a concise cybersecurity educator.",
-                      input = prompt,
-                      apiKey = apiKey
-                  )
-                  if (res.isNotBlank()) {
-                      showNotification(
-                          title = if (isAr) "نصيحة أمنية يومية" else "Daily Security Tip",
-                          message = res.trim(),
-                          id = 1002,
-                          channelId = CHANNEL_SECURITY
-                      )
-                  }
-              } catch (e: Exception) {
-                  if (e is CancellationException) throw e
-                  // A failed request is not retried on every 15-minute worker run.
-              }
-          }
-
-          // 3. Daily Quranic Wisdom — throttled to once every 24 hours
-          val lastWisdom = throttlePrefs.getLong(KEY_LAST_WISDOM, 0L)
-          if (nowMs - lastWisdom >= TWENTY_FOUR_HOURS_MS) {
-              sendDailyWisdom(isAr)
-              throttlePrefs.edit().putLong(KEY_LAST_WISDOM, nowMs).apply()
-          }
-
-          return Result.success()
       }
 
       private fun sendDailyWisdom(isAr: Boolean) {
@@ -143,8 +153,22 @@ import java.util.Date
           )
       }
 
+      private fun canPostNotifications(): Boolean {
+          val granted = ContextCompat.checkSelfPermission(
+              applicationContext,
+              Manifest.permission.POST_NOTIFICATIONS
+          ) == PackageManager.PERMISSION_GRANTED
+          if (!granted) return false
+          return try {
+              NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()
+          } catch (error: RuntimeException) {
+              Log.w("A.SYRIA.NotifyWorker", "Failed reading notification enabled state", error)
+              false
+          }
+      }
+
       private fun createNotificationChannels() {
-          val notificationManager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+          val notificationManager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
 
               val prayerChannel = NotificationChannel(
                   CHANNEL_PRAYER,
@@ -192,9 +216,15 @@ import java.util.Date
                   lightColor = android.graphics.Color.YELLOW
               }
 
-          notificationManager.createNotificationChannel(prayerChannel)
-          notificationManager.createNotificationChannel(securityChannel)
-          notificationManager.createNotificationChannel(wisdomChannel)
+          try {
+              notificationManager.createNotificationChannel(prayerChannel)
+              notificationManager.createNotificationChannel(securityChannel)
+              notificationManager.createNotificationChannel(wisdomChannel)
+          } catch (error: SecurityException) {
+              Log.w("A.SYRIA.NotifyWorker", "Notification channel creation blocked by permission/policy", error)
+          } catch (error: RuntimeException) {
+              Log.e("A.SYRIA.NotifyWorker", "Notification channel creation failed", error)
+          }
       }
 
       private fun checkAndNotifyPrayer(isAr: Boolean) {
@@ -284,13 +314,11 @@ import java.util.Date
       }
 
       private fun showNotification(title: String, message: String, id: Int, channelId: String = CHANNEL_PRAYER) {
-          if (applicationContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-              PackageManager.PERMISSION_GRANTED
-          ) {
+          if (!canPostNotifications()) {
               return
           }
 
-          val notificationManager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+          val notificationManager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
 
           val icon = when (channelId) {
               CHANNEL_PRAYER -> android.R.drawable.btn_star_big_on
@@ -333,14 +361,22 @@ import java.util.Date
 
           // On Android 8+, channel settings remain user-controlled. Do not override
           // channel sound/vibration with per-notification hard-coded values.
-          runCatching { notificationManager.notify(id, builder.build()) }
+          try {
+              notificationManager.notify(id, builder.build())
+          } catch (error: SecurityException) {
+              Log.w("A.SYRIA.NotifyWorker", "Notification notify() rejected by SecurityException", error)
+          } catch (error: Exception) {
+              Log.e("A.SYRIA.NotifyWorker", "Failed to display optional notification id=$id", error)
+          }
       }
 
       private fun notificationAccentColor(): Int {
-          return if (AdaptiveEngine(applicationContext).uiConfig.value.resolvedVisualTheme() == "amber") {
-              android.graphics.Color.rgb(232, 137, 43)
-          } else {
-              android.graphics.Color.rgb(47, 107, 255)
-          }
+          return runCatching {
+              if (AdaptiveEngine(applicationContext).uiConfig.value.resolvedVisualTheme() == "amber") {
+                  android.graphics.Color.rgb(232, 137, 43)
+              } else {
+                  android.graphics.Color.rgb(47, 107, 255)
+              }
+          }.getOrDefault(android.graphics.Color.rgb(47, 107, 255))
       }
   }
