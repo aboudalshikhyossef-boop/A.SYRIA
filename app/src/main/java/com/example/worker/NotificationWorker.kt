@@ -83,8 +83,8 @@ import java.util.Date
 
           createNotificationChannels()
 
-          // Prayer and local wisdom must never depend on Gemini credentials or availability.
-          checkAndNotifyPrayer(isAr)
+          // Prayer alerts are scheduled independently by PrayerAlarmScheduler so they are not
+          // tied to WorkManager's 15-minute execution window.
 
           // Read the encrypted Gemini key only after the independent prayer alerts have run.
           val apiKey = try {

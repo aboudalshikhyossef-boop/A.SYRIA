@@ -65,6 +65,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.work.*
 import com.example.worker.NotificationWorker
+import com.example.prayer.PrayerAlarmScheduler
 import java.util.concurrent.TimeUnit
 import com.example.adaptive.LocalAdaptiveConfig
 import com.example.adaptive.AdaptiveContentFrame
@@ -156,6 +157,7 @@ class MainActivity : FragmentActivity() {
                     ExistingPeriodicWorkPolicy.UPDATE,
                     workRequest
                 )
+                PrayerAlarmScheduler.scheduleUpcoming(applicationContext)
                 android.util.Log.i("A.SYRIA.Startup", "Optional notification work scheduled")
             } catch (error: Exception) {
                 // Notifications are optional; WorkManager initialization must not close the app.

@@ -8,6 +8,7 @@ import com.batoulapps.adhan.Prayer
 import com.batoulapps.adhan.PrayerTimes
 import com.batoulapps.adhan.data.DateComponents
 import com.example.data.location.NetworkLocationRepository
+import com.example.prayer.PrayerAlarmScheduler
 import com.example.prayer.PrayerCalculation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -114,6 +115,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     private fun publishCoordinates(coordinates: Coordinates) {
         _coordinates.value = coordinates
         _qiblaDirection.value = com.batoulapps.adhan.Qibla(coordinates).direction
+        PrayerAlarmScheduler.scheduleUpcoming(getApplication())
     }
 
     private fun readCachedCoordinates(): Coordinates? {
