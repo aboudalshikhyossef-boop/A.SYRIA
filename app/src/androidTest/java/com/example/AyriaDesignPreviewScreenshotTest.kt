@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,16 +65,12 @@ class AyriaDesignPreviewScreenshotTest {
 
     @Test
     fun htmlPreviewScreenKeepsSplashTapUntilStartupStateLoads() {
-        val updateDataLoaded = AtomicReference<((Boolean) -> Unit)?>(null)
+        val isDataLoaded = mutableStateOf(false)
         composeRule.setContent {
-            var isDataLoaded by remember { mutableStateOf(false) }
-            SideEffect {
-                updateDataLoaded.set { loaded -> isDataLoaded = loaded }
-            }
             MyApplicationTheme(darkTheme = true, dynamicColor = false) {
                 HtmlPreviewScreen(
                     startOnIntro = false,
-                    isDataLoaded = isDataLoaded,
+                    isDataLoaded = isDataLoaded.value,
                     onboardingCompleted = false,
                     isArabic = true
                 )
@@ -116,8 +111,9 @@ class AyriaDesignPreviewScreenshotTest {
             evaluateJavaScript(webView, "document.getElementById('splashBtn').click(); true;")
         )
         composeRule.runOnIdle {
-            updateDataLoaded.get()?.invoke(true)
+            isDataLoaded.value = true
         }
+        composeRule.waitForIdle()
 
         assertTrue(
             "The queued splash tap was lost instead of opening the first onboarding slide. " +
