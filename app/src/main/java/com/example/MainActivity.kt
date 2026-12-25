@@ -880,6 +880,7 @@ internal fun AppBottomNavBar(
                 animationSpec = infiniteRepeatable(tween(2800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
                 label = "shield_ring_alpha"
             )
+            val dialWidth = maxWidth
 
             Box(
                 modifier = Modifier
@@ -965,7 +966,6 @@ internal fun AppBottomNavBar(
                     Icon(Icons.Filled.Security, contentDescription = null, tint = AyriaDesignTokens.Colors.pearl, modifier = Modifier.size(29.dp))
                 }
 
-                val dialWidth = maxWidth
                 displayedTabs.forEachIndexed { index, tab ->
                     val selected = index == selectedIndex
                     val baseX = 14.dp + ((dialWidth - 28.dp - itemSize) / (displayedTabs.lastIndex.coerceAtLeast(1))) * index
