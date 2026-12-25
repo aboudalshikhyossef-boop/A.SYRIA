@@ -25,6 +25,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.ui.screens.HtmlAboutScreen
 import com.example.ui.screens.HtmlPreviewScreen
 import com.example.ui.theme.MyApplicationTheme
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -57,6 +60,76 @@ class AyriaDesignPreviewScreenshotTest {
             View.VISIBLE,
             webView!!.visibility
         )
+    }
+
+    @Test
+    fun htmlPreviewScreenOpensFirstOnboardingSlideFromSplash() {
+        composeRule.setContent {
+            MyApplicationTheme(darkTheme = true, dynamicColor = false) {
+                HtmlPreviewScreen(
+                    startOnIntro = false,
+                    isDataLoaded = true,
+                    onboardingCompleted = false,
+                    isArabic = true
+                )
+            }
+        }
+
+        val webViewRef = AtomicReference<WebView?>()
+        composeRule.waitUntil(timeoutMillis = 20_000) {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                webViewRef.set(findWebView(composeRule.activity.findViewById(android.R.id.content)))
+            }
+            webViewRef.get() != null
+        }
+
+        val webView = checkNotNull(webViewRef.get()) { "Expected startup WebView" }
+        assertTrue(
+            "Expected the splash screen to be ready before tapping its entry button",
+            waitForJavaScriptCondition(
+                webView,
+                "document.querySelector('#splash.on') !== null && " +
+                    "document.getElementById('splashBtn')?.textContent.trim() === 'ادخل إلى التطبيق'"
+            )
+        )
+
+        evaluateJavaScript(webView, "document.getElementById('splashBtn').click(); true;")
+
+        assertTrue(
+            "The WebView bridge did not route a fresh installation to the first onboarding slide",
+            waitForJavaScriptCondition(
+                webView,
+                "document.querySelector('#intro.on') !== null && " +
+                    "document.getElementById('obTitle')?.textContent.trim() === 'خصوصيتك أولاً'"
+            )
+        )
+    }
+
+    private fun waitForJavaScriptCondition(
+        webView: WebView,
+        condition: String,
+        timeoutMillis: Long = 20_000
+    ): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMillis
+        while (System.currentTimeMillis() < deadline) {
+            if (evaluateJavaScript(webView, "Boolean($condition)") == "true") return true
+            Thread.sleep(100)
+        }
+        return false
+    }
+
+    private fun evaluateJavaScript(webView: WebView, script: String): String? {
+        val result = AtomicReference<String?>()
+        val completed = CountDownLatch(1)
+
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            webView.evaluateJavascript(script) { value ->
+                result.set(value)
+                completed.countDown()
+            }
+        }
+
+        return if (completed.await(2, TimeUnit.SECONDS)) result.get() else null
     }
 
     @Test
