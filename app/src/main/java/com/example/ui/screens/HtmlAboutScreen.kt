@@ -136,7 +136,7 @@ private fun blockedAboutResponse(): WebResourceResponse = WebResourceResponse(
     ByteArrayInputStream(ByteArray(0))
 )
 
-private class AboutJsBridge(
+class AboutJsBridge(
     private val onBack: () -> Unit
 ) {
     @JavascriptInterface

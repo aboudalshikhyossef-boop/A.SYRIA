@@ -48,7 +48,7 @@ internal fun blockedPageResponse(): WebResourceResponse = WebResourceResponse(
     ByteArrayInputStream(ByteArray(0))
 )
 
-private class GenericPageJsBridge(
+class GenericPageJsBridge(
     private val onBack: () -> Unit,
     private val onAction: (String) -> Unit,
     private val onInput: (String, String) -> Unit,

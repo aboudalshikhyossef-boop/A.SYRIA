@@ -125,7 +125,7 @@ private fun blockedHomeResponse(): WebResourceResponse = WebResourceResponse(
     ByteArrayInputStream(ByteArray(0))
 )
 
-private class HomeJsBridge(
+class HomeJsBridge(
     private val onAction: (String) -> Unit,
     private val onScan: () -> Unit,
     private val onLock: () -> Unit,

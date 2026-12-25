@@ -124,7 +124,7 @@ private fun blockedPinResponse(): WebResourceResponse = WebResourceResponse(
     ByteArrayInputStream(ByteArray(0))
 )
 
-private class PinJsBridge(
+class PinJsBridge(
     private val onReady: () -> Unit,
     private val onKey: (String) -> Unit,
     private val onFloodDone: () -> Unit

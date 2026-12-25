@@ -105,7 +105,7 @@ private fun blockedGlossaryResponse(): WebResourceResponse = WebResourceResponse
     ByteArrayInputStream(ByteArray(0))
 )
 
-private class GlossaryJsBridge(
+class GlossaryJsBridge(
     private val onBack: () -> Unit
 ) {
     @JavascriptInterface

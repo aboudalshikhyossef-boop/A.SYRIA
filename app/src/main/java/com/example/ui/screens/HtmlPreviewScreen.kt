@@ -81,7 +81,7 @@ private fun blockedResponse(): WebResourceResponse = WebResourceResponse(
     ByteArrayInputStream(ByteArray(0))
 )
 
-private class StartupJsBridge(
+class StartupJsBridge(
     private val onEnter: () -> Unit,
     private val onDone: () -> Unit
 ) {
