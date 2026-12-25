@@ -289,10 +289,13 @@ class HtmlPreviewScreenTest {
             isAmber = true,
             autoTheme = false,
             appPinEnabled = true,
+            canScheduleExactAlarms = false,
             apiKeyStatus = masked,
             apiKeyConfigured = true
         ).toString()
         assertFalse(settingsJson.contains("SECRET-KEY"))
+        assertTrue(settingsJson.contains("request_exact_alarm"))
+        assertTrue(settingsJson.contains("إشعارات الصلاة"))
 
         val chat = buildChatPagePayload(
             isArabic = true,

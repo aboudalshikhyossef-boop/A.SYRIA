@@ -1,6 +1,10 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -8,6 +12,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.prayer.PrayerAlarmScheduler
 import com.example.ui.viewmodel.DashboardViewModel
 import org.json.JSONArray
 import org.json.JSONObject
@@ -28,6 +36,7 @@ internal fun buildSettingsPagePayload(
     isAmber: Boolean,
     autoTheme: Boolean,
     appPinEnabled: Boolean,
+    canScheduleExactAlarms: Boolean,
     apiKeyStatus: String,
     apiKeyConfigured: Boolean
 ): JSONObject {
@@ -88,6 +97,53 @@ internal fun buildSettingsPagePayload(
                     }
                 )
                 put("action", "open_app_lock")
+            }
+        )
+
+        put(
+            pageBlock("section") {
+                put("text", if (isArabic) "إشعارات الصلاة" else "Prayer Notifications")
+            }
+        )
+        put(
+            pageBlock("note") {
+                put("icon", "book")
+                put(
+                    "title",
+                    if (canScheduleExactAlarms) {
+                        if (isArabic) "التنبيهات الدقيقة مفعّلة" else "Exact alarms enabled"
+                    } else {
+                        if (isArabic) "التنبيهات الدقيقة غير مفعّلة" else "Exact alarms not allowed"
+                    }
+                )
+                put(
+                    "text",
+                    if (isArabic) {
+                        "يحتاج تنبيه الأذان إلى إذن «التنبيهات والتذكيرات الدقيقة» ليصل في موعد الصلاة تماماً حتى عند سكون الجهاز. بدون هذا الإذن، قد يؤخّر النظام الإشعار بضع دقائق."
+                    } else {
+                        "Prayer alerts use the Exact Alarms & Reminders permission so notifications arrive right on time even when the device is idle. Without it, Android may delay delivery slightly."
+                    }
+                )
+            }
+        )
+        put(
+            pageBlock("actions") {
+                put(
+                    "items",
+                    JSONArray().apply {
+                        put(
+                            pageActionBtn(
+                                label = if (canScheduleExactAlarms) {
+                                    if (isArabic) "إعدادات المنبّه الدقيق (مفعّل)" else "Exact Alarm Settings (Allowed)"
+                                } else {
+                                    if (isArabic) "تفعيل المنبّه الدقيق للصلاة" else "Allow Exact Prayer Alarms"
+                                },
+                                action = "request_exact_alarm",
+                                active = canScheduleExactAlarms
+                            )
+                        )
+                    }
+                )
             }
         )
 
@@ -158,21 +214,47 @@ fun HtmlSettingsScreen(
     onOpenAppLock: () -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val isArabic by viewModel.isArabic.collectAsState()
     val appPinEnabled by viewModel.isAppPinEnabled.collectAsState()
     val uiConfig by viewModel.uiConfig.collectAsState()
     val apiKey by viewModel.customApiKey.collectAsState()
     var isAmber by remember(context) { mutableStateOf(HtmlThemePrefs.isAmber(context)) }
+    var canScheduleExactAlarms by remember(context) {
+        mutableStateOf(PrayerAlarmScheduler.canScheduleExactAlarms(context))
+    }
     var clearDraftSignal by remember { mutableIntStateOf(0) }
     var toastMsg by remember { mutableStateOf<String?>(null) }
     var toastSignal by remember { mutableIntStateOf(0) }
 
-    val payload = remember(isArabic, isAmber, uiConfig.autoVisualTheme, appPinEnabled, apiKey) {
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val updated = PrayerAlarmScheduler.canScheduleExactAlarms(context)
+                if (updated != canScheduleExactAlarms) {
+                    canScheduleExactAlarms = updated
+                    PrayerAlarmScheduler.scheduleUpcoming(context)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val payload = remember(
+        isArabic,
+        isAmber,
+        uiConfig.autoVisualTheme,
+        appPinEnabled,
+        canScheduleExactAlarms,
+        apiKey
+    ) {
         buildSettingsPagePayload(
             isArabic = isArabic,
             isAmber = isAmber,
             autoTheme = uiConfig.autoVisualTheme,
             appPinEnabled = appPinEnabled,
+            canScheduleExactAlarms = canScheduleExactAlarms,
             apiKeyStatus = maskApiKeyStatus(apiKey, isArabic),
             apiKeyConfigured = apiKey.isNotBlank()
         )
@@ -214,6 +296,21 @@ fun HtmlSettingsScreen(
                 }
                 "toggle_auto_theme" -> viewModel.setAutomaticVisualTheme(!uiConfig.autoVisualTheme)
                 "toggle_language" -> viewModel.setArabic(!isArabic)
+                "request_exact_alarm" -> {
+                    val exactIntent = PrayerAlarmScheduler.buildExactAlarmSettingsIntent(context)
+                    val fallbackIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.fromParts("package", context.packageName, null)
+                    }
+                    runCatching {
+                        if (exactIntent.resolveActivity(context.packageManager) != null) {
+                            context.startActivity(exactIntent)
+                        } else {
+                            context.startActivity(fallbackIntent)
+                        }
+                    }.onFailure {
+                        runCatching { context.startActivity(fallbackIntent) }
+                    }
+                }
                 "clear_api_key" -> {
                     viewModel.updateCustomApiKey("")
                     clearDraftSignal++

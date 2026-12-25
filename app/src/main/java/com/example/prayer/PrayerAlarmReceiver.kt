@@ -1,6 +1,7 @@
 package com.example.prayer
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.BroadcastReceiver
@@ -9,8 +10,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import com.example.data.SovereignDataStore
 import com.example.adaptive.AdaptiveEngine
+import com.example.data.SovereignDataStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,13 +21,24 @@ import kotlinx.coroutines.launch
 
 class PrayerAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != PrayerAlarmScheduler.ACTION_PRAYER_ALARM) {
-            PrayerAlarmScheduler.scheduleUpcoming(context)
-            return
+        when (intent.action) {
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED -> {
+                PrayerAlarmScheduler.scheduleUpcoming(context)
+                return
+            }
+            PrayerAlarmScheduler.ACTION_PRAYER_ALARM -> Unit
+            else -> return
         }
 
         val prayer = intent.getStringExtra(PrayerAlarmScheduler.EXTRA_PRAYER).orEmpty()
         if (prayer.isBlank()) return
+        val requestCode = intent.getIntExtra(PrayerAlarmScheduler.EXTRA_REQUEST_CODE, -1)
+        val triggerAtMillis = intent.getLongExtra(PrayerAlarmScheduler.EXTRA_TRIGGER_AT_MILLIS, -1L)
+        PrayerAlarmScheduler.markAlarmDelivered(context, requestCode, triggerAtMillis, prayer)
 
         val pendingResult = goAsync()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
