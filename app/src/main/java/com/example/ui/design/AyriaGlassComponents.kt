@@ -18,6 +18,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -38,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -219,13 +222,37 @@ fun GlassButton(
     level: GlassLevel = GlassLevel.Elevated,
     content: @Composable RowScope.() -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+
     GlassSurface(
         modifier = modifier
             .heightIn(min = 48.dp)
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick
+            ),
         shape = AyriaDesignTokens.Corners.control,
         level = if (enabled) level else GlassLevel.Subtle
     ) {
+        if (pressed) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.radialGradient(
+                            listOf(
+                                AyriaDesignTokens.Colors.pearl.copy(alpha = 0.28f),
+                                AyriaDesignTokens.Colors.ion.copy(alpha = 0.13f),
+                                Color.Transparent
+                            ),
+                            center = Offset(0.25f, 0.12f)
+                        )
+                    )
+            )
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -246,6 +273,9 @@ fun GlassChip(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+
     Box(
         modifier = modifier.heightIn(min = 48.dp),
         contentAlignment = Alignment.Center
@@ -254,10 +284,31 @@ fun GlassChip(
             modifier = Modifier
                 .height(36.dp)
                 .clip(AyriaDesignTokens.Corners.pill)
-                .clickable(enabled = enabled, onClick = onClick),
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    enabled = enabled,
+                    onClick = onClick
+                ),
             shape = AyriaDesignTokens.Corners.pill,
             level = if (selected && enabled) GlassLevel.Elevated else GlassLevel.Subtle
         ) {
+            if (pressed) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.radialGradient(
+                                listOf(
+                                    AyriaDesignTokens.Colors.pearl.copy(alpha = 0.24f),
+                                    AyriaDesignTokens.Colors.ion.copy(alpha = 0.10f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(0.25f, 0.12f)
+                            )
+                        )
+                )
+            }
             Row(
                 modifier = Modifier.padding(horizontal = 14.dp),
                 horizontalArrangement = Arrangement.Center,

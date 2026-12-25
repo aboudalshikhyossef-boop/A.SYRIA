@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.compose.animation.*
@@ -108,7 +109,10 @@ class MainActivity : FragmentActivity() {
         private var workManagerInitialized = false
     }
 
-    /** Keep system bars transparent while preserving native Android navigation. */
+    /** Keep the status bar transparent and let the app occupy the full display.
+     * Android's transient gesture reveal remains available when the user swipes
+     * from the bottom edge, but the navigation strip does not occupy app space.
+     */
     private fun applySystemBarAppearance() {
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
@@ -117,6 +121,8 @@ class MainActivity : FragmentActivity() {
         WindowInsetsControllerCompat(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.navigationBars())
         }
     }
 
