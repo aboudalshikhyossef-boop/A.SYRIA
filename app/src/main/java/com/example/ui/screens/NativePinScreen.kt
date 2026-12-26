@@ -198,7 +198,7 @@ private fun NativePinScreen(
     isLockOverlay: Boolean,
     onVerifyCurrent: (String, (Boolean) -> Unit) -> Unit,
     onSaveNewPin: (String, (Boolean) -> Unit) -> Unit,
-    onDisablePin: ((Boolean) -> Unit) -> Unit,
+    onDisablePin: (((Boolean) -> Unit) -> Unit)?,
     onBiometricTap: () -> String?,
     onSuccessBeforeFlood: () -> Unit,
     onSuccessAfterFlood: () -> Unit
