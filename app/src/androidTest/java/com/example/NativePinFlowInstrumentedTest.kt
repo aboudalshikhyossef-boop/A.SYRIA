@@ -124,6 +124,29 @@ class NativePinFlowInstrumentedTest {
     }
 
     @Test
+    fun changeAndDisableModesRespectThePersistedLockout() {
+        val lockoutUntil = System.currentTimeMillis() + 30_000L
+        composeRule.setContent {
+            NativePinEntryScreen(
+                initialMode = HtmlPinMode.VERIFY_CURRENT_DISABLE,
+                isArabic = false,
+                failedAttempts = 5,
+                lockoutUntilMillis = lockoutUntil,
+                onVerifyCurrent = { _, result -> result(false) },
+                onSaveNewPin = { _, result -> result(false) },
+                onDisablePin = { result -> result(false) },
+                onCancel = {},
+                onCompleted = {}
+            )
+        }
+
+        composeRule.onNodeWithTag("native_pin_status").assertTextContains("Paused · retry in ")
+        composeRule.onNodeWithTag("native_pin_key_1").assertIsNotEnabled()
+        composeRule.onNodeWithTag("native_pin_key_del").assertIsNotEnabled()
+        composeRule.onNodeWithTag("native_pin_key_touch").assertIsNotEnabled()
+    }
+
+    @Test
     fun rapidSixKeyInputSubmitsExactlyOneCandidate() {
         val verifyCount = AtomicInteger()
         val receivedPin = AtomicReference<String?>()
