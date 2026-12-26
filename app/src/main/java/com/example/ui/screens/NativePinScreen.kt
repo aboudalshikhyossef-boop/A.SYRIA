@@ -265,11 +265,9 @@ private fun NativePinScreen(
         }
     }
 
-    val cooldownSeconds = if (currentMode == HtmlPinMode.LOCK) {
-        computeCooldownSeconds(lockoutUntilMillis, nowMillis)
-    } else {
-        0
-    }
+    // The persisted cooldown applies to every PIN verification mode. The
+    // startup overlay keeps biometric recovery reachable while numeric input is blocked.
+    val cooldownSeconds = computeCooldownSeconds(lockoutUntilMillis, nowMillis)
     val cooldownFraction = if (cooldownSeconds > 0) {
         ((lockoutUntilMillis - nowMillis).coerceAtLeast(0L).toFloat() /
             NATIVE_PIN_LOCKOUT_MS.toFloat()).coerceIn(0f, 1f)
@@ -475,15 +473,20 @@ private fun NativePinScreen(
     }
 
     val title = buildPinTitle(currentMode, isArabic)
-    val subtitle = buildPinSubtitle(
-        mode = currentMode,
-        isArabic = isArabic,
-        digitCount = digitCount,
-        failedAttempts = failedAttempts,
-        cooldownSeconds = cooldownSeconds,
-        transientMessage = transientMessage,
-        isBusy = isVerifying
-    )
+    val subtitle = if (cooldownSeconds > 0) {
+        if (isArabic) "تم إيقاف المحاولات · انتظر $cooldownSeconds ثانية"
+        else "Paused · retry in $cooldownSeconds seconds"
+    } else {
+        buildPinSubtitle(
+            mode = currentMode,
+            isArabic = isArabic,
+            digitCount = digitCount,
+            failedAttempts = failedAttempts,
+            cooldownSeconds = 0,
+            transientMessage = transientMessage,
+            isBusy = isVerifying
+        )
+    }
     val statusDescription = when {
         isVerifying -> if (isArabic) "جارٍ التحقق" else "Verifying"
         cooldownSeconds > 0 -> if (isArabic) "القفل المؤقت مفعّل" else "Temporary lockout active"
@@ -594,7 +597,7 @@ private fun NativePinScreen(
                             palette = palette,
                             isArabic = isArabic,
                             isNumericBlocked = isNumericInputBlocked,
-                            isBiometricBlocked = isAllInputBlocked,
+                            isBiometricBlocked = isAllInputBlocked || (cooldownSeconds > 0 && !isLockOverlay),
                             onKey = ::handleKey
                         )
                     }
