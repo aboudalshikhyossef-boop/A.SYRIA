@@ -619,6 +619,7 @@ private fun NativePinScreen(
                         }
                         Spacer(Modifier.weight(1f))
                         PinKeypad(
+                            hazeState = hazeState,
                             palette = palette,
                             isArabic = isArabic,
                             isNumericBlocked = isNumericInputBlocked,
@@ -706,6 +707,7 @@ private fun PinWaterVessel(
 }
 @Composable
 private fun PinKeypad(
+    hazeState: dev.chrisbanes.haze.HazeState,
     palette: AyriaPalette,
     isArabic: Boolean,
     isNumericBlocked: Boolean,
@@ -738,6 +740,7 @@ private fun PinKeypad(
                             else -> key
                         }
                         PinKeyButton(
+                            hazeState = hazeState,
                             key = key,
                             label = label,
                             palette = palette,
@@ -753,6 +756,7 @@ private fun PinKeypad(
 
 @Composable
 private fun PinKeyButton(
+    hazeState: dev.chrisbanes.haze.HazeState,
     key: String,
     label: String,
     palette: AyriaPalette,
@@ -777,6 +781,7 @@ private fun PinKeyButton(
     )
 
     GlassSurface(
+        hazeState = hazeState,
         modifier = Modifier
             .size(width = 76.dp, height = 68.dp)
             .graphicsLayer {
