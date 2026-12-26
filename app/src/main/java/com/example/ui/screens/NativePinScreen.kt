@@ -538,12 +538,13 @@ private fun NativePinScreen(
                         modifier = Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
+                        Spacer(Modifier.height(6.dp))
                         PinWaterVessel(
                             hazeState = hazeState,
                             palette = palette,
                             fillFraction = waterFraction
                         )
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(10.dp))
                         Text(
                             text = title,
                             style = TextStyle(
@@ -562,9 +563,9 @@ private fun NativePinScreen(
                             ),
                             modifier = Modifier.testTag("native_pin_title")
                         )
+                        Spacer(Modifier.height(8.dp))
                         Row(
                             modifier = Modifier
-                                .padding(top = 2.dp)
                                 .semantics {
                                     contentDescription = statusDescription
                                     liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite
