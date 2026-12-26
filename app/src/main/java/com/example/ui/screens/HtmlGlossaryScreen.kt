@@ -127,6 +127,7 @@ fun HtmlGlossaryScreen(
     val isArabic by viewModel.isArabic.collectAsState()
     val isAmber = remember(context) { HtmlThemePrefs.isAmber(context) }
     var pageLoaded by remember { mutableStateOf(false) }
+    val lastDispatchedPayload = remember { mutableStateOf<String?>(null) }
     val latestOnBack by rememberUpdatedState(onBack)
 
     val payload = remember(isArabic) { buildGlossaryPagePayload(isArabic) }
@@ -235,11 +236,7 @@ fun HtmlGlossaryScreen(
                     ViewCompat.requestApplyInsets(view)
                     applyInsetsToPage(view)
                     val initialPagePayload = latestPayload.toString()
-                    android.util.Log.d(
-                        "A.SYRIA.Page",
-                        "__setPage source=glossary-onPageFinished length=${initialPagePayload.length} " +
-                            "hash=${initialPagePayload.hashCode()}"
-                    )
+                    lastDispatchedPayload.value = initialPagePayload
                     val initScript = buildString {
                         append(HtmlThemePrefs.applyThemeJs(HtmlThemePrefs.isAmber(context)))
                         append("window.__setPage && window.__setPage(")
@@ -259,14 +256,10 @@ fun HtmlGlossaryScreen(
         }
     }
 
-    LaunchedEffect(pageLoaded, payload) {
-        if (pageLoaded) {
-            val payloadJson = payload.toString()
-            android.util.Log.d(
-                "A.SYRIA.Page",
-                "__setPage source=glossary-payload-effect length=${payloadJson.length} " +
-                    "hash=${payloadJson.hashCode()}"
-            )
+    val payloadJson = payload.toString()
+    LaunchedEffect(pageLoaded, payloadJson) {
+        if (pageLoaded && lastDispatchedPayload.value != payloadJson) {
+            lastDispatchedPayload.value = payloadJson
             webView.evaluateJavascript("window.__setPage && window.__setPage($payloadJson);", null)
         }
     }
