@@ -149,6 +149,8 @@ fun GlassSurface(
                     val pointerRadius = 150.dp.toPx()
                     onDrawBehind {
                         drawRect(brush = glassFill)
+                        // CSS inset bottom glow is part of the glass background,
+                        // so it stays beneath sharp foreground content.
                         // Read pointer state in the draw phase so the CSS reflection
                         // does not rebuild the cached gradients or recompose content.
                         pointerPosition.value?.let { pointer ->
