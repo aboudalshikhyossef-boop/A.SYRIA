@@ -3,7 +3,6 @@ package com.example.ui.design
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -15,10 +14,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -40,6 +38,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
+import com.example.ui.design.system.AyriaDurationTokens
 import com.example.ui.design.system.AyriaElevationTokens
 import com.example.ui.design.system.AyriaGlassTokens
 import com.example.ui.design.system.AyriaPalette
@@ -158,28 +157,6 @@ fun GlassSurface(
 }
 
 @Composable
-fun GlassSurface(
-    modifier: Modifier = Modifier,
-    palette: AyriaPalette = LocalAyriaPalette.current,
-    shape: androidx.compose.ui.graphics.Shape = AyriaRadiusTokens.card,
-    blurRadius: Dp = AyriaGlassTokens.blurRadius,
-    elevation: Dp = AyriaElevationTokens.glass,
-    content: @Composable BoxScope.() -> Unit
-) {
-    val hazeState = LocalAyriaHazeState.current
-        ?: error("GlassSurface needs an AyriaLiquidBackground haze source.")
-    GlassSurface(
-        hazeState = hazeState,
-        modifier = modifier,
-        shape = shape,
-        palette = palette,
-        blurRadius = blurRadius,
-        elevation = elevation,
-        content = content
-    )
-}
-
-@Composable
 fun GlassCard(
     hazeState: HazeState,
     modifier: Modifier = Modifier,
@@ -201,26 +178,6 @@ fun GlassCard(
             content = content
         )
     }
-}
-
-@Composable
-fun GlassCard(
-    modifier: Modifier = Modifier,
-    palette: AyriaPalette = LocalAyriaPalette.current,
-    shape: androidx.compose.ui.graphics.Shape = AyriaRadiusTokens.card,
-    contentPadding: Dp = AyriaSpacingTokens.lg,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    val hazeState = LocalAyriaHazeState.current
-        ?: error("GlassCard needs an AyriaLiquidBackground haze source.")
-    GlassCard(
-        hazeState = hazeState,
-        modifier = modifier,
-        palette = palette,
-        shape = shape,
-        contentPadding = contentPadding,
-        content = content
-    )
 }
 
 @Composable
@@ -255,30 +212,6 @@ fun GlassButton(
             content = content
         )
     }
-}
-
-@Composable
-fun GlassButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    palette: AyriaPalette = LocalAyriaPalette.current,
-    shape: androidx.compose.ui.graphics.Shape = AyriaRadiusTokens.pill,
-    hapticFeedbackEnabled: Boolean = true,
-    content: @Composable RowScope.() -> Unit
-) {
-    val hazeState = LocalAyriaHazeState.current
-        ?: error("GlassButton needs an AyriaLiquidBackground haze source.")
-    GlassButton(
-        hazeState = hazeState,
-        onClick = onClick,
-        modifier = modifier,
-        enabled = enabled,
-        palette = palette,
-        shape = shape,
-        hapticFeedbackEnabled = hapticFeedbackEnabled,
-        content = content
-    )
 }
 
 /**
