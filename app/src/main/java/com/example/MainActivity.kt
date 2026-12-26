@@ -480,15 +480,23 @@ class MainActivity : FragmentActivity() {
                     }
 
                     LaunchedEffect(isActivityResumed, serviceDemand) {
-                        if (isActivityResumed && serviceDemand.telemetry) {
-                            vm.startTelemetry()
-                        } else {
-                            vm.stopTelemetry()
-                        }
-                        if (isActivityResumed && serviceDemand.sensors) {
-                            vm.startSensors()
-                        } else {
-                            vm.stopSensors()
+                        runCatching {
+                            if (isActivityResumed && serviceDemand.telemetry) {
+                                vm.startTelemetry()
+                            } else {
+                                vm.stopTelemetry()
+                            }
+                            if (isActivityResumed && serviceDemand.sensors) {
+                                vm.startSensors()
+                            } else {
+                                vm.stopSensors()
+                            }
+                        }.onFailure { error ->
+                            android.util.Log.e(
+                                "A.SYRIA.Startup",
+                                "Visible device services could not be updated",
+                                error
+                            )
                         }
                     }
                     LaunchedEffect(currentRoute, isPinOverlayVisible) {
