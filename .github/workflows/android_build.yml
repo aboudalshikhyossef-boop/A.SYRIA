@@ -2,9 +2,9 @@ name: Android CI
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "feat/native-compose-pin-screen"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "feat/native-compose-design-system"]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -258,4 +258,23 @@ jobs:
           emulator-boot-timeout: 900
           disable-animations: true
           pre-emulator-launch-script: 'grep -E "^(target|image.sysdir.1|hw.ramSize|disk.dataPartition.size)=" "$ANDROID_AVD_HOME/test.avd/config.ini"'
-          script: 'sh scripts/ci/wait-for-android-package-manager.sh ./gradlew connectedDebugAndroidTest --no-configuration-cache --stacktrace --build-cache'
+          script: |
+            set +e
+            sh scripts/ci/wait-for-android-package-manager.sh ./gradlew connectedDebugAndroidTest --no-configuration-cache --stacktrace --build-cache
+            test_status=$?
+
+            artifact_dir="artifacts/pin-api-${{ matrix.api-level }}"
+            mkdir -p "$artifact_dir"
+            adb pull "/sdcard/Android/data/com.asyria.v4.preview/files/pin-comparison" "$artifact_dir/pin-comparison" || true
+            adb logcat -d -s ASYRIA_PIN_TIMING:I > "$artifact_dir/pin-timing.log" || true
+
+            exit "$test_status"
+
+      - name: Upload PIN screenshot and timing artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pin-screen-comparison-api-${{ matrix.api-level }}
+          path: artifacts/pin-api-${{ matrix.api-level }}/
+          retention-days: 14
+          if-no-files-found: warn
