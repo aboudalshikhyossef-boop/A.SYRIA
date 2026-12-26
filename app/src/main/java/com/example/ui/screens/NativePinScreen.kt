@@ -149,7 +149,6 @@ fun NativePinLockScreen(
             }
         },
         onDisablePin = null,
-        onCancel = null,
         onSuccessBeforeFlood = onUnlockAnimationStarted,
         onSuccessAfterFlood = onUnlockAnimationComplete
     )
@@ -164,7 +163,7 @@ fun NativePinEntryScreen(
     lockoutUntilMillis: Long,
     onVerifyCurrent: (String, (Boolean) -> Unit) -> Unit,
     onSaveNewPin: (String, (Boolean) -> Unit) -> Unit,
-    onDisablePin: ((Boolean) -> Unit) -> Unit,
+    onDisablePin: (((Boolean) -> Unit) -> Unit)?,
     onCancel: () -> Unit,
     onCompleted: () -> Unit
 ) {
@@ -184,7 +183,6 @@ fun NativePinEntryScreen(
             if (isArabic) "أدخل الرمز المكوّن من 6 أرقام"
             else "Enter your 6-digit PIN"
         },
-        onCancel = onCancel,
         onSuccessBeforeFlood = {},
         onSuccessAfterFlood = onCompleted
     )
@@ -202,7 +200,6 @@ private fun NativePinScreen(
     onSaveNewPin: (String, (Boolean) -> Unit) -> Unit,
     onDisablePin: ((Boolean) -> Unit) -> Unit,
     onBiometricTap: () -> String?,
-    onCancel: (() -> Unit)?,
     onSuccessBeforeFlood: () -> Unit,
     onSuccessAfterFlood: () -> Unit
 ) {
@@ -612,15 +609,6 @@ private fun NativePinScreen(
                         )
                     }
 
-                    // Keep the mode unused parameter explicit: it distinguishes the
-                    // lock overlay from the settings entry for Back/accessibility tests.
-                    if (onCancel != null) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .testTag("native_pin_cancel_scope")
-                        )
-                    }
                 }
             }
         }
