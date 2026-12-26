@@ -244,6 +244,43 @@ class NativePinFlowInstrumentedTest {
     }
 
     @Test
+    fun biometricRecoveryCanCreateAndConfirmANewPin() {
+        val saveCount = AtomicInteger()
+        var floodStarted = false
+        var completed = false
+
+        composeRule.setContent {
+            NativePinLockScreen(
+                isArabic = false,
+                failedAttempts = 5,
+                lockoutUntilMillis = System.currentTimeMillis() + 30_000L,
+                recoveryMode = true,
+                onVerify = { _, result -> result(false) },
+                onForgotPin = {},
+                onResetPin = { pin, result ->
+                    assertEquals("123456", pin)
+                    saveCount.incrementAndGet()
+                    result(true)
+                },
+                onUnlockAnimationStarted = { floodStarted = true },
+                onUnlockAnimationComplete = { completed = true }
+            )
+        }
+
+        composeRule.onNodeWithText("Create New PIN").assertIsDisplayed()
+        enterDigits("123456")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Confirm New PIN").assertIsDisplayed()
+
+        enterDigits("123456")
+        composeRule.waitForIdle()
+
+        assertEquals(1, saveCount.get())
+        assertTrue(floodStarted)
+        assertTrue(completed)
+    }
+
+    @Test
     fun setupConfirmationMismatchDoesNotSavePin() {
         val saveCount = AtomicInteger()
 
