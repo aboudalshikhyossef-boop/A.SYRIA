@@ -673,8 +673,14 @@ window.__setHomeCountdown=function(countdown){
  if(homeData&&Array.isArray(homeData.homeRows)){
   const row=homeData.homeRows.find(r=>r&&r.action==='prayer');
   if(row&&row.countdownPrefix!==undefined){
+   const previous=String(row.countdown??'');
    row.countdown=value;
    row.subtitle=String(row.countdownPrefix)+value;
+   if(typeof lastHomeMarkup==='string'){
+    const oldMarkup=`<span id="homePrayerCountdown">${esc(previous)}</span>`;
+    const newMarkup=`<span id="homePrayerCountdown">${esc(value)}</span>`;
+    lastHomeMarkup=lastHomeMarkup.replace(oldMarkup,newMarkup);
+   }
    lastHomeDataJson=JSON.stringify(homeData);
   }
  }
