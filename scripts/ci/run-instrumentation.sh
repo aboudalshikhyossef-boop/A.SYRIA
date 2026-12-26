@@ -1,7 +1,7 @@
 #!/bin/sh
 # Run the full connected instrumentation flow in one shell so status variables
 # and shell options survive the Android emulator runner's script invocation.
-set -u
+set -eu
 
 api_level="${1:-}"
 case "$api_level" in
@@ -42,8 +42,9 @@ else
     if [ -z "$source_file" ] || [ ! -s "$source_file" ]; then
       echo "::error::Required PIN comparison image is missing: $image_name"
       missing_images=1
-    else
-      cp "$source_file" "$artifact_dir/pin-comparison/$image_name"
+    elif ! cp "$source_file" "$artifact_dir/pin-comparison/$image_name"; then
+      echo "::error::Could not copy required PIN comparison image: $image_name"
+      missing_images=1
     fi
   done
 fi
