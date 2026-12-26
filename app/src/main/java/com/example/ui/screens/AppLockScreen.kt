@@ -24,16 +24,16 @@ fun AppPinSettingsScreen(
         mutableStateOf(if (isEnabled && hasPin) "overview" else "disabled")
     }
 
-    val pinHtmlMode = when (mode) {
+    val pinMode = when (mode) {
         "verify_change" -> HtmlPinMode.VERIFY_CURRENT_CHANGE
         "verify_disable" -> HtmlPinMode.VERIFY_CURRENT_DISABLE
         "create" -> HtmlPinMode.SETUP_CREATE
         "confirm" -> HtmlPinMode.SETUP_CONFIRM
         else -> null
     }
-    if (pinHtmlMode != null) {
-        HtmlPinEntryScreen(
-            initialMode = pinHtmlMode,
+    if (pinMode != null) {
+        NativePinEntryScreen(
+            initialMode = pinMode,
             isArabic = isArabic,
             failedAttempts = failedAttempts,
             lockoutUntilMillis = lockoutUntilMillis,
@@ -44,7 +44,7 @@ fun AppPinSettingsScreen(
                 mode = if (isEnabled && hasPin) "overview" else "disabled"
             },
             onCompleted = {
-                mode = if (pinHtmlMode == HtmlPinMode.VERIFY_CURRENT_DISABLE) "disabled" else "overview"
+                mode = if (pinMode == HtmlPinMode.VERIFY_CURRENT_DISABLE) "disabled" else "overview"
             }
         )
         return
