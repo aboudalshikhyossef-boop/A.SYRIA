@@ -392,6 +392,10 @@ function renderBlock(b,rowStyle){
  return '';
 }
 function bindPageInteractions(pv){
+ pv.onfocusin=e=>{
+  const f=e.target.closest('[data-field-id]');
+  if(f)pendingPageFocusId=f.dataset.fieldId;
+ };
  pv.oninput=e=>{
   const f=e.target.closest('[data-field-id]');
   if(f)pageDrafts[f.dataset.fieldId]=f.value;
@@ -459,7 +463,7 @@ window.__setPageBlocks=function(d){
  }
  const scrollTop=pv.scrollTop,scrollLeft=pv.scrollLeft;
  const blocks=d.blocks||[];
- const nextSignatures=blocks.map(b=>JSON.stringify(b));
+ const nextSignatures=blocks.map(b=>JSON.stringify({block:b,rowStyle}));
  const reusable=new Map();
  pageBlockNodes.forEach((node,index)=>{
   const signature=pageBlockSignatures[index];
@@ -517,10 +521,10 @@ function mountComposer(c){
  inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();send()}};
 }
 window.__setPage=function(d){
+ if(!d)return;
  const payloadJson=JSON.stringify(d);
  if(payloadJson===lastPagePayloadJson&&!d.resetDrafts)return;
  lastPagePayloadJson=payloadJson;
- if(!d)return;
  if(d.mode==='blocks'){
   if(d.resetDrafts)window.__clearPageDraft();
   window.__setPageBlocks(d);
