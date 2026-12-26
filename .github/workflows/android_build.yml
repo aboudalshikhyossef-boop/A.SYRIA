@@ -266,7 +266,7 @@ jobs:
             artifact_dir="artifacts/pin-api-${{ matrix.api-level }}"
             mkdir -p "$artifact_dir"
             adb pull "/sdcard/Android/data/com.asyria.v4.preview/files/pin-comparison" "$artifact_dir/pin-comparison" || true
-            adb logcat -d -s ASYRIA_PIN_TIMING:I > "$artifact_dir/pin-timing.log" || true
+            adb logcat -d -s ASYRIA_PIN_TIMING:I | tee "$artifact_dir/pin-timing.log" || true
 
             exit "$test_status"
 
