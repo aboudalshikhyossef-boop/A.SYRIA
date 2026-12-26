@@ -91,6 +91,7 @@ fun HtmlPageHost(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var pageLoaded by remember { mutableStateOf(false) }
+    val lastDispatchedPayload = remember { mutableStateOf<String?>(null) }
 
     val latestPayload by rememberUpdatedState(payload)
     val latestAmber by rememberUpdatedState(isAmber)
@@ -213,10 +214,12 @@ fun HtmlPageHost(
                     super.onPageFinished(view, url)
                     ViewCompat.requestApplyInsets(view)
                     applyInsetsToPage(view)
+                    val initialPagePayload = latestPayload.toString()
+                    lastDispatchedPayload.value = initialPagePayload
                     val initScript = buildString {
                         append(HtmlThemePrefs.applyThemeJs(latestAmber))
                         append("window.__setPage && window.__setPage(")
-                        append(latestPayload)
+                        append(initialPagePayload)
                         append(");")
                     }
                     view.evaluateJavascript(initScript) {
@@ -239,14 +242,14 @@ fun HtmlPageHost(
         }
     }
 
-    LaunchedEffect(pageLoaded, payload) {
-        if (pageLoaded) {
-            val fn = if (useBlocksIncrementalUpdate && payload.optString("mode") == "blocks") {
-                "window.__setPage && window.__setPage($payload);"
-            } else {
-                "window.__setPage && window.__setPage($payload);"
-            }
-            webView.evaluateJavascript(fn, null)
+    val payloadJson = payload.toString()
+    LaunchedEffect(pageLoaded, payloadJson) {
+        if (pageLoaded && lastDispatchedPayload.value != payloadJson) {
+            lastDispatchedPayload.value = payloadJson
+            webView.evaluateJavascript(
+                "window.__setPage && window.__setPage($payloadJson);",
+                null
+            )
         }
     }
 

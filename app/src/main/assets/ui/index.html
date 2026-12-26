@@ -253,28 +253,42 @@ const tabsEn=[
 function curTabs(){return isAr?tabsAr:tabsEn}
 
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]))}
-let homeData=null;
+let homeData=null,lastHomeDataJson=null,lastHomeMarkup=null;
+function setHomeMarkup(markup){
+ if(markup===lastHomeMarkup)return;
+ lastHomeMarkup=markup;
+ $('view').innerHTML=markup;
+}
+function setHomeText(id,value){
+ const node=$(id),text=String(value??'');
+ if(node&&node.textContent!==text)node.textContent=text;
+}
 function render(){
  const activeTabs=curTabs(), t=activeTabs[sel], hrs=new Date().getHours();
- $('hello').textContent=isAr?(hrs<12?'صباح الخير':'مساء الخير'):(hrs<12?'Good morning':'Good evening');
- $('title').textContent=t[2];$('name').textContent=t[1];
+ setHomeText('hello',isAr?(hrs<12?'صباح الخير':'مساء الخير'):(hrs<12?'Good morning':'Good evening'));
+ setHomeText('title',t[2]);setHomeText('name',t[1]);
  const scanLabel=isAr?'افحص الآن':'Scan Now';
  const rowStyle=isAr?'text-align:right':'text-align:left';
  if(hasHomeBridge()&&homeData){
   const realRows=homeData.tabRows&&homeData.tabRows[sel];
   if(sel&&realRows){
-   $('view').innerHTML=realRows.map(r=>`<button class="row glass" style="${rowStyle}" data-action="${esc(r.action)}"><span class="well">${icon(r.icon||t[0])}</span><div><b>${esc(r.title)}</b><small>${esc(r.subtitle)}</small></div></button>`).join('');
+   setHomeMarkup(realRows.map(r=>`<button class="row glass" style="${rowStyle}" data-action="${esc(r.action)}"><span class="well">${icon(r.icon||t[0])}</span><div><b>${esc(r.title)}</b><small>${esc(r.subtitle)}</small></div></button>`).join(''));
    return;
   }
   if(!sel){
-   const extra=(homeData.homeRows||[]).map(r=>`<button class="row glass" style="${rowStyle}" data-action="${esc(r.action)}"><span class="well">${icon(r.icon)}</span><div><b>${esc(r.title)}</b><small>${esc(r.subtitle)}</small></div></button>`).join('');
-   $('view').innerHTML=`<div class="gauge glass"><div class="water" id="level" style="height:${Number(homeData.gaugePercent||0)}%"></div>${icon('shield')}<h3 id="state">${esc(homeData.gaugeTitle)}</h3><p id="when">${esc(homeData.gaugeSubtitle)}</p><button class="scan glass" id="scan">${scanLabel}</button></div><div class="niches">${[2,3,1].map(i=>`<button class="glass" data-i="${i}"><span class="well">${icon(activeTabs[i][0])}</span>${activeTabs[i][1]}</button>`).join('')}</div><div style="margin-top:16px">${extra}</div>`;
+    const extra=(homeData.homeRows||[]).map(r=>{
+     const subtitle=r.countdownPrefix!==undefined&&r.countdown!==undefined
+      ? `${esc(r.countdownPrefix)}<span id="homePrayerCountdown">${esc(r.countdown)}</span>`
+      : esc(r.subtitle);
+     return `<button class="row glass" style="${rowStyle}" data-action="${esc(r.action)}"><span class="well">${icon(r.icon)}</span><div><b>${esc(r.title)}</b><small>${subtitle}</small></div></button>`;
+    }).join('');
+   setHomeMarkup(`<div class="gauge glass"><div class="water" id="level" style="height:${Number(homeData.gaugePercent||0)}%"></div>${icon('shield')}<h3 id="state">${esc(homeData.gaugeTitle)}</h3><p id="when">${esc(homeData.gaugeSubtitle)}</p><button class="scan glass" id="scan">${scanLabel}</button></div><div class="niches">${[2,3,1].map(i=>`<button class="glass" data-i="${i}"><span class="well">${icon(activeTabs[i][0])}</span>${activeTabs[i][1]}</button>`).join('')}</div><div style="margin-top:16px">${extra}</div>`);
    return;
   }
  }
- $('view').innerHTML=sel?t.slice(3).map(([a,b])=>`<button class="row glass" style="${rowStyle}" data-t="${a}"><span class="well">${icon(t[0])}</span><div><b>${a}</b><small>${b}</small></div></button>`).join('')
+ setHomeMarkup(sel?t.slice(3).map(([a,b])=>`<button class="row glass" style="${rowStyle}" data-t="${a}"><span class="well">${icon(t[0])}</span><div><b>${a}</b><small>${b}</small></div></button>`).join('')
  :`<div class="gauge glass"><div class="water" id="level"></div>${icon('shield')}<h3 id="state">${isAr?'بياناتك محمية':'Local posture ready'}</h3><p id="when">${isAr?'جاهز للفحص':'Ready to check'}</p><button class="scan glass" id="scan">${scanLabel}</button></div>
- <div class="niches">${[2,3,1].map(i=>`<button class="glass" data-i="${i}"><span class="well">${icon(activeTabs[i][0])}</span>${activeTabs[i][1]}</button>`).join('')}</div>`;
+ <div class="niches">${[2,3,1].map(i=>`<button class="glass" data-i="${i}"><span class="well">${icon(activeTabs[i][0])}</span>${activeTabs[i][1]}</button>`).join('')}</div>`);
 }
 $('view').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -387,6 +401,17 @@ function renderBlock(b,rowStyle){
  return '';
 }
 function bindPageInteractions(pv){
+ pv.onfocusin=e=>{
+  const target=e.target.closest('[data-field-id], [data-submit-action], [data-page-action], [data-form-action]');
+  if(!target){pendingPageFocus=null;return;}
+  if(target.dataset.fieldId!==undefined)pendingPageFocus={attribute:'data-field-id',id:target.dataset.fieldId,isField:true};
+  else if(target.dataset.submitAction!==undefined)pendingPageFocus={attribute:'data-submit-action',id:target.dataset.submitAction};
+  else if(target.dataset.pageAction!==undefined)pendingPageFocus={attribute:'data-page-action',id:target.dataset.pageAction};
+  else pendingPageFocus={attribute:'data-form-action',id:target.dataset.formAction};
+ };
+ pv.onfocusout=e=>{
+  if(!pv.contains(e.relatedTarget))pendingPageFocus=null;
+ };
  pv.oninput=e=>{
   const f=e.target.closest('[data-field-id]');
   if(f)pageDrafts[f.dataset.fieldId]=f.value;
@@ -416,28 +441,97 @@ function bindPageInteractions(pv){
  };
 }
 window.__clearPageDraft=function(id){if(id)delete pageDrafts[id];else Object.keys(pageDrafts).forEach(k=>delete pageDrafts[k])};
+let pageBlockNodes=[],pageBlockSignatures=[],lastPagePayloadJson=null,pendingPageFocus=null;
+function setTextIfChanged(node,value){
+ if(node&&node.textContent!==value)node.textContent=value;
+}
+function clearPageBlockState(){
+ pageBlockNodes=[];pageBlockSignatures=[];pendingPageFocus=null;
+}
 window.__setPageBlocks=function(d){
  if(!d)return;
- $('pageSub').textContent=d.subtitle||'';
- $('pageTitle').textContent=d.title||'';
- $('pageBack').setAttribute('aria-label',d.backLabel||'رجوع');
+ setTextIfChanged($('pageSub'),d.subtitle||'');
+ setTextIfChanged($('pageTitle'),d.title||'');
+ const backLabel=d.backLabel||'رجوع';
+ if($('pageBack').getAttribute('aria-label')!==backLabel)$('pageBack').setAttribute('aria-label',backLabel);
  const isLtr=d.dir==='ltr';
- if(d.dir)document.documentElement.dir=d.dir;
- if(d.lang)document.documentElement.lang=d.lang;
- const pv=$('pageView');
- pv.style.textAlign=isLtr?'left':'right';
- $('page').style.textAlign=isLtr?'left':'right';
+ if(d.dir&&document.documentElement.dir!==d.dir)document.documentElement.dir=d.dir;
+ if(d.lang&&document.documentElement.lang!==d.lang)document.documentElement.lang=d.lang;
+ const pv=$('pageView'),page=$('page');
+ const textAlign=isLtr?'left':'right';
+ if(pv.style.textAlign!==textAlign)pv.style.textAlign=textAlign;
+ if(page.style.textAlign!==textAlign)page.style.textAlign=textAlign;
  const rowStyle=isLtr?'text-align:left':'text-align:right';
  const active=document.activeElement;
- const focusId=active&&active.dataset?active.dataset.fieldId:null;
- const selStart=focusId&&typeof active.selectionStart==='number'?active.selectionStart:null;
- const scrollTop=pv.scrollTop;
- pv.innerHTML=(d.blocks||[]).map(b=>renderBlock(b,rowStyle)).join('');
+ const activeTarget=active&&active.closest
+  ?active.closest('[data-field-id], [data-submit-action], [data-page-action], [data-form-action]')
+  :null;
+ let focusTarget=pendingPageFocus;
+ let activeField=null,selectionStart=null,selectionEnd=null,selectionDirection=null;
+ if(activeTarget){
+  if(activeTarget.dataset.fieldId!==undefined){
+   activeField=activeTarget;
+   pageDrafts[activeField.dataset.fieldId]=activeField.value;
+   if(typeof activeField.selectionStart==='number'){
+    selectionStart=activeField.selectionStart;
+    selectionEnd=activeField.selectionEnd;
+    selectionDirection=activeField.selectionDirection;
+   }
+   focusTarget={attribute:'data-field-id',id:activeField.dataset.fieldId,isField:true};
+  }else if(activeTarget.dataset.submitAction!==undefined){
+   focusTarget={attribute:'data-submit-action',id:activeTarget.dataset.submitAction};
+  }else if(activeTarget.dataset.pageAction!==undefined){
+   focusTarget={attribute:'data-page-action',id:activeTarget.dataset.pageAction};
+  }else{
+   focusTarget={attribute:'data-form-action',id:activeTarget.dataset.formAction};
+  }
+  pendingPageFocus=focusTarget;
+ }
+ const scrollTop=pv.scrollTop,scrollLeft=pv.scrollLeft;
+ const blocks=d.blocks||[];
+ const nextSignatures=blocks.map(b=>JSON.stringify({block:b,rowStyle}));
+ const reusable=new Map();
+ pageBlockNodes.forEach((node,index)=>{
+  const signature=pageBlockSignatures[index];
+  const queue=reusable.get(signature)||[];
+  queue.push(node);reusable.set(signature,queue);
+ });
+ const used=new Set();
+ const nextNodes=blocks.map((block,index)=>{
+  const signature=nextSignatures[index],queue=reusable.get(signature);
+  if(queue&&queue.length){const node=queue.shift();used.add(node);return node;}
+  const node=document.createElement('div');
+  node.style.display='contents';
+  node.innerHTML=renderBlock(block,rowStyle);
+  used.add(node);
+  return node;
+ });
+ pageBlockNodes.forEach(node=>{if(!used.has(node)&&node.parentNode===pv)pv.removeChild(node)});
+ let anchor=null;
+ for(let i=nextNodes.length-1;i>=0;i--){
+  const node=nextNodes[i];
+  if(node.parentNode!==pv||node.nextSibling!==anchor)pv.insertBefore(node,anchor);
+  anchor=node;
+ }
+ pageBlockNodes=nextNodes;
+ pageBlockSignatures=nextSignatures;
  bindPageInteractions(pv);
- if(d.scrollToBottom){pv.scrollTop=pv.scrollHeight}else{pv.scrollTop=scrollTop}
- if(focusId){
-  const nf=pv.querySelector(`[data-field-id="${focusId}"]`);
-  if(nf){nf.focus();if(selStart!==null&&nf.setSelectionRange){try{nf.setSelectionRange(selStart,selStart)}catch(_){}}}
+ if(d.scrollToBottom){pv.scrollTop=pv.scrollHeight}else{pv.scrollTop=scrollTop;pv.scrollLeft=scrollLeft}
+ if(focusTarget){
+  const nf=Array.from(pv.querySelectorAll('['+focusTarget.attribute+']'))
+   .find(el=>el.getAttribute(focusTarget.attribute)===focusTarget.id);
+  if(nf&&!nf.disabled){
+   if(focusTarget.isField&&pageDrafts[focusTarget.id]!==undefined&&nf.value!==pageDrafts[focusTarget.id]){
+    nf.value=pageDrafts[focusTarget.id];
+   }
+   if(nf!==activeTarget){
+    nf.focus();
+    if(selectionStart!==null&&nf.setSelectionRange){
+     try{nf.setSelectionRange(selectionStart,selectionEnd,selectionDirection||'none')}catch(_){}
+    }
+   }
+   pendingPageFocus=null;
+  }else{pendingPageFocus=focusTarget}
  }
 };
 function mountComposer(c){
@@ -461,6 +555,12 @@ function mountComposer(c){
 }
 window.__setPage=function(d){
  if(!d)return;
+ const payloadJson=JSON.stringify(d);
+ if(payloadJson===lastPagePayloadJson&&!d.resetDrafts){
+  if(d.scrollToBottom){const pv=$('pageView');pv.scrollTop=pv.scrollHeight}
+  return;
+ }
+ lastPagePayloadJson=payloadJson;
  if(d.mode==='blocks'){
   if(d.resetDrafts)window.__clearPageDraft();
   window.__setPageBlocks(d);
@@ -468,6 +568,7 @@ window.__setPage=function(d){
   go('page');
   return;
  }
+ clearPageBlockState();
  mountComposer(null);
  $('pageSub').textContent=d.subtitle||'';
  $('pageTitle').textContent=d.title||'';
@@ -543,7 +644,8 @@ window.__setPage=function(d){
 };
 function onHomeLock(){if(hasHomeBridge()&&typeof window.AsyriaBridge.onHomeLock==="function"){window.AsyriaBridge.onHomeLock()}else{go('pin')}}
 window.__setLocale=function(ar){
- isAr=!!ar;
+ ar=!!ar;if(ar===isAr)return;
+ isAr=ar;
  document.documentElement.lang=isAr?'ar':'en';
  document.documentElement.dir=isAr?'rtl':'ltr';
  if($('splashSub'))$('splashSub').textContent=isAr?'السيادة الرقمية':'Digital Sovereignty';
@@ -560,7 +662,37 @@ window.__setLocale=function(ar){
  if($('home').classList.contains('on'))render();
 };
 window.__setTheme=function(isAmber){phone.classList.toggle("amber",!!isAmber)};
-window.__setHomeData=function(d){homeData=d;if(d&&typeof d.isArabic==='boolean'&&d.isArabic!==isAr){window.__setLocale(d.isArabic);return}if($('home').classList.contains('on')){render()}};
+window.__setHomeData=function(d){
+ if(!d)return;
+ const payloadJson=JSON.stringify(d);
+ if(payloadJson===lastHomeDataJson)return;
+ lastHomeDataJson=payloadJson;
+ homeData=d;
+ if(typeof d.isArabic==='boolean'&&d.isArabic!==isAr){window.__setLocale(d.isArabic);return}
+ if($('home').classList.contains('on')){render()}
+};
+window.__setHomeCountdown=function(countdown){
+ const value=String(countdown??'');
+ if(homeData&&Array.isArray(homeData.homeRows)){
+  const row=homeData.homeRows.find(r=>r&&r.action==='prayer');
+  if(row&&row.countdownPrefix!==undefined){
+   const previous=String(row.countdown??'');
+   row.countdown=value;
+   row.subtitle=String(row.countdownPrefix)+value;
+   if(typeof lastHomeMarkup==='string'){
+    const oldMarkup=`<span id="homePrayerCountdown">${esc(previous)}</span>`;
+    const newMarkup=`<span id="homePrayerCountdown">${esc(value)}</span>`;
+    lastHomeMarkup=lastHomeMarkup.replace(oldMarkup,newMarkup);
+   }
+   lastHomeDataJson=JSON.stringify(homeData);
+  }
+ }
+ const node=$('homePrayerCountdown');
+ const textNode=node&&node.firstChild;
+ if(textNode&&textNode.nodeType===Node.TEXT_NODE&&textNode.nodeValue!==value){
+  textNode.nodeValue=value;
+ }
+};
 window.__showHomeToast=function(m){toast(m)};
 function hasPinBridge(){return window.AsyriaBridge&&typeof window.AsyriaBridge.onPinKey==="function"}
 window.__setPinUi=function(n,msg,title,percent){if(typeof title==="string"&&title.length){const h=document.querySelector("#pin h2");if(h)h.textContent=title}const p=typeof percent==="number"?percent:Math.max(0,Math.min(6,n))/6*100;$("fill").style.height=p+"%";$("count").textContent=msg||""};

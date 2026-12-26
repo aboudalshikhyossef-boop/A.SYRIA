@@ -157,6 +157,7 @@ fun HtmlAboutScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val isAmber = remember(context) { HtmlThemePrefs.isAmber(context) }
     var pageLoaded by remember { mutableStateOf(false) }
+    val lastDispatchedPayload = remember { mutableStateOf<String?>(null) }
     val latestOnBack by rememberUpdatedState(onBack)
 
     val payload = remember(isArabic, isAmber) {
@@ -271,10 +272,12 @@ fun HtmlAboutScreen(
                     super.onPageFinished(view, url)
                     ViewCompat.requestApplyInsets(view)
                     applyInsetsToPage(view)
+                    val initialPagePayload = latestPayload.toString()
+                    lastDispatchedPayload.value = initialPagePayload
                     val initScript = buildString {
                         append(HtmlThemePrefs.applyThemeJs(HtmlThemePrefs.isAmber(context)))
                         append("window.__setPage && window.__setPage(")
-                        append(latestPayload)
+                        append(initialPagePayload)
                         append(");")
                     }
                     view.evaluateJavascript(initScript) {
@@ -290,9 +293,11 @@ fun HtmlAboutScreen(
         }
     }
 
-    LaunchedEffect(pageLoaded, payload) {
-        if (pageLoaded) {
-            webView.evaluateJavascript("window.__setPage && window.__setPage($payload);", null)
+    val payloadJson = payload.toString()
+    LaunchedEffect(pageLoaded, payloadJson) {
+        if (pageLoaded && lastDispatchedPayload.value != payloadJson) {
+            lastDispatchedPayload.value = payloadJson
+            webView.evaluateJavascript("window.__setPage && window.__setPage($payloadJson);", null)
         }
     }
 
