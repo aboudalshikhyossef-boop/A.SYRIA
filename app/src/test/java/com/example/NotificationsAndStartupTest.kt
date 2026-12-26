@@ -119,7 +119,7 @@ class NotificationsAndStartupTest {
     }
 
     @Test
-    fun nativeAboutDoesNotCreateWebViewWhileRemainingHtmlScreensKeepTheirVisibilityRules() {
+    fun nativeScreensDoNotCreateWebViewsWhilePreviewStillUsesWebView() {
         val previewActivity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         previewActivity.setContent {
             MyApplicationTheme(darkTheme = true, dynamicColor = false) {
@@ -157,13 +157,7 @@ class NotificationsAndStartupTest {
             }
         }
         ShadowLooper.idleMainLooper()
-        val inactiveHomeWebView = findFirstWebView(homeActivity.window.decorView)
-        assertNotNull(inactiveHomeWebView)
-        assertEquals(
-            "Cached Home WebView must stay INVISIBLE while another tab is active",
-            View.INVISIBLE,
-            inactiveHomeWebView!!.visibility
-        )
+        assertNull("Native Home must not create a WebView", findFirstWebView(homeActivity.window.decorView))
 
         val englishPreviewActivity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         englishPreviewActivity.setContent {

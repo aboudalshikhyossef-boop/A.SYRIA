@@ -617,7 +617,7 @@ private fun NativeAstrolabeDial(
                     onDragEnd = {
                         val threshold = with(density) { 35.dp.toPx() }
                         if (kotlin.math.abs(totalDrag) > threshold) {
-                            onSelect((selectedTab + if (totalDrag > 0f) -1 else 1 + 6) % 6)
+                            onSelect((selectedTab + (if (totalDrag > 0f) -1 else 1) + 6) % 6)
                         }
                         totalDrag = 0f
                     },
