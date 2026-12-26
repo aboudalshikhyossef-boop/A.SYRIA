@@ -259,10 +259,14 @@ function setHomeMarkup(markup){
  lastHomeMarkup=markup;
  $('view').innerHTML=markup;
 }
+function setHomeText(id,value){
+ const node=$(id),text=String(value??'');
+ if(node&&node.textContent!==text)node.textContent=text;
+}
 function render(){
  const activeTabs=curTabs(), t=activeTabs[sel], hrs=new Date().getHours();
- $('hello').textContent=isAr?(hrs<12?'صباح الخير':'مساء الخير'):(hrs<12?'Good morning':'Good evening');
- $('title').textContent=t[2];$('name').textContent=t[1];
+ setHomeText('hello',isAr?(hrs<12?'صباح الخير':'مساء الخير'):(hrs<12?'Good morning':'Good evening'));
+ setHomeText('title',t[2]);setHomeText('name',t[1]);
  const scanLabel=isAr?'افحص الآن':'Scan Now';
  const rowStyle=isAr?'text-align:right':'text-align:left';
  if(hasHomeBridge()&&homeData){
