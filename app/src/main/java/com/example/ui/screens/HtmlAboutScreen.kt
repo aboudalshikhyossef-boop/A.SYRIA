@@ -271,10 +271,16 @@ fun HtmlAboutScreen(
                     super.onPageFinished(view, url)
                     ViewCompat.requestApplyInsets(view)
                     applyInsetsToPage(view)
+                    val initialPagePayload = latestPayload.toString()
+                    android.util.Log.d(
+                        "A.SYRIA.Page",
+                        "__setPage source=about-onPageFinished length=${initialPagePayload.length} " +
+                            "hash=${initialPagePayload.hashCode()}"
+                    )
                     val initScript = buildString {
                         append(HtmlThemePrefs.applyThemeJs(HtmlThemePrefs.isAmber(context)))
                         append("window.__setPage && window.__setPage(")
-                        append(latestPayload)
+                        append(initialPagePayload)
                         append(");")
                     }
                     view.evaluateJavascript(initScript) {
@@ -292,7 +298,13 @@ fun HtmlAboutScreen(
 
     LaunchedEffect(pageLoaded, payload) {
         if (pageLoaded) {
-            webView.evaluateJavascript("window.__setPage && window.__setPage($payload);", null)
+            val payloadJson = payload.toString()
+            android.util.Log.d(
+                "A.SYRIA.Page",
+                "__setPage source=about-payload-effect length=${payloadJson.length} " +
+                    "hash=${payloadJson.hashCode()}"
+            )
+            webView.evaluateJavascript("window.__setPage && window.__setPage($payloadJson);", null)
         }
     }
 
