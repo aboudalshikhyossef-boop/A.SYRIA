@@ -31,8 +31,8 @@ import org.junit.runner.RunWith
  * configurations. The test draws the WebView/Compose views through their normal
  * rendering APIs; it never clears FLAG_SECURE or changes the app window protection.
  *
- * Files are written to the target app's external files directory so CI can collect
- * them with adb pull and publish a workflow artifact.
+ * Images are written through AndroidX PlatformTestStorage so AGP collects them
+ * into connected_android_test_additional_output after the instrumentation run.
  */
 @RunWith(AndroidJUnit4::class)
 class PinVisualComparisonScreenshotTest {
