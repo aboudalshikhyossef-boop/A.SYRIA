@@ -205,7 +205,23 @@ object AyriaRadiusTokens {
     )
 }
 
-/** Timings from the HTML transitions, kept centralized for the native components. */
+/**
+ * Android host layout offsets from the override block. Insets themselves are
+ * supplied at runtime by WindowInsets; these are the CSS base offsets.
+ */
+object AyriaHostLayoutTokens {
+    val screenHorizontal = 22.dp
+    val screenTop = 34.dp
+    val screenBottom = 22.dp
+    val homeHorizontal = 18.dp
+    val homeTop = 30.dp
+    val pageTop = 30.dp
+    val pageBottom = 28.dp
+    val homeBottomReserve = 180.dp
+}
+
+/** Durations from the HTML transitions, kept centralized for native components. */
+
 object AyriaDurationTokens {
     const val pressMillis = 110
     const val releaseMillis = 180
