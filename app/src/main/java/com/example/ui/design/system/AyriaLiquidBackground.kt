@@ -67,11 +67,11 @@ fun AyriaLiquidBackground(
                 .fillMaxSize()
                 .hazeSource(state = hazeState, zIndex = 0f)
                 .drawWithCache {
-                    val density = density
+                    val densityScale = this.density
                     val cssScale = max(
-                        size.width / (390f * density),
-                        size.height / (800f * density)
-                    ) * density
+                        size.width / (390f * densityScale),
+                        size.height / (800f * densityScale)
+                    ) * densityScale
                     val originX = (size.width - 390f * cssScale) / 2f
                     val originY = (size.height - 800f * cssScale) / 2f
 
@@ -166,11 +166,11 @@ fun AyriaLiquidBackground(
                 .fillMaxSize()
                 .hazeSource(state = hazeState, zIndex = 1f)
                 .drawWithCache {
-                    val density = density
+                    val densityScale = this.density
                     val cssScale = max(
-                        size.width / (390f * density),
-                        size.height / (800f * density)
-                    ) * density
+                        size.width / (390f * densityScale),
+                        size.height / (800f * densityScale)
+                    ) * densityScale
                     val originX = (size.width - 390f * cssScale) / 2f
                     val originY = (size.height - 800f * cssScale) / 2f
 
