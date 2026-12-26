@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlin.math.max
 import kotlin.math.sin
 
@@ -43,7 +44,7 @@ fun AyriaLiquidBackground(
     palette: AyriaPalette = LocalAyriaPalette.current,
     content: @Composable BoxScope.(HazeState) -> Unit
 ) {
-    val hazeState = remember { dev.chrisbanes.haze.HazeState() }
+    val hazeState = rememberHazeState()
     val transition = rememberInfiniteTransition(label = "ayria_liquid_background")
     val drift = transition.animateFloat(
         initialValue = 0f,
@@ -222,7 +223,7 @@ fun AyriaLiquidBackground(
 
                         withTransform({
                             translate(
-                                left = css(390f - 30f - 75f, 0f).x,
+                                left = css(270f, 0f).x,
                                 top = css(0f, 800f - 40f - 75f).y - originY
                             )
                         }) {
