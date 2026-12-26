@@ -512,26 +512,58 @@ class MainActivity : FragmentActivity() {
                                 var activeTab by rememberSaveable { mutableStateOf("home") }
                                 val currentEntry by navController.currentBackStackEntryAsState()
                                 val isDashboardRoute = currentEntry?.destination?.route == "dashboard"
+                                val currentRoute = currentEntry?.destination?.route
                                 BackHandler(enabled = isDashboardRoute && activeTab != "home") {
                                     activeTab = "home"
                                     vm.setSettingsOpen(false)
                                 }
 
-                                DisposableEffect(vm, appPinEnabled, appPinUnlocked) {
-                                    fun startDashboardServices() {
-                                        if (appPinEnabled && !appPinUnlocked) return
+                                val needsHomeTelemetry = isDashboardRoute &&
+                                    activeTab == "home" &&
+                                    !isVaultViewOpen &&
+                                    !isPinOverlayVisible
+                                val needsPostureTelemetry = currentRoute == "posture"
+                                val needsLibrarySensors = isDashboardRoute &&
+                                    activeTab == "library" &&
+                                    !isPinOverlayVisible
+
+                                DisposableEffect(
+                                    vm,
+                                    appPinEnabled,
+                                    appPinUnlocked,
+                                    needsHomeTelemetry,
+                                    needsPostureTelemetry,
+                                    needsLibrarySensors
+                                ) {
+                                    fun syncDashboardServices() {
+                                        if (appPinEnabled && !appPinUnlocked) {
+                                            vm.stopSensors()
+                                            vm.stopTelemetry()
+                                            return
+                                        }
                                         runCatching {
-                                            vm.startTelemetry()
-                                            vm.startSensors()
+                                            if (needsHomeTelemetry || needsPostureTelemetry) {
+                                                vm.startTelemetry()
+                                            } else {
+                                                vm.stopTelemetry()
+                                            }
+                                            if (needsLibrarySensors) {
+                                                vm.startSensors()
+                                            } else {
+                                                vm.stopSensors()
+                                            }
                                         }.onFailure { error ->
-                                            android.util.Log.e("A.SYRIA.Startup", "Dashboard telemetry could not start", error)
+                                            android.util.Log.e("A.SYRIA.Startup", "Dashboard device services could not sync", error)
                                         }
                                     }
 
                                     val observer = LifecycleEventObserver { _, event ->
                                         when (event) {
-                                            Lifecycle.Event.ON_RESUME -> startDashboardServices()
-                                            Lifecycle.Event.ON_PAUSE -> vm.stopSensors()
+                                            Lifecycle.Event.ON_RESUME -> syncDashboardServices()
+                                            Lifecycle.Event.ON_PAUSE -> {
+                                                vm.stopSensors()
+                                                vm.stopTelemetry()
+                                            }
                                             Lifecycle.Event.ON_STOP -> {
                                                 vm.stopSensors()
                                                 vm.stopTelemetry()
@@ -543,7 +575,7 @@ class MainActivity : FragmentActivity() {
 
                                     // ON_RESUME may have happened before this observer was attached
                                     // during an in-app navigation. Start explicitly for that case.
-                                    startDashboardServices()
+                                    syncDashboardServices()
 
                                     onDispose {
                                         lifecycle.removeObserver(observer)
