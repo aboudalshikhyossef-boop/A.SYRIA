@@ -22,6 +22,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,6 +39,11 @@ import org.junit.runner.RunWith
 class PinVisualComparisonScreenshotTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+
+    @Before
+    fun freezeInfiniteBackgroundClock() {
+        composeRule.mainClock.autoAdvance = false
+    }
 
     @Test
     fun capturesHtmlVsComposeForBothThemesAndLanguages() {
@@ -71,6 +77,8 @@ class PinVisualComparisonScreenshotTest {
                 )
             }
         }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.waitForIdle()
         val outputDir = File(context.getExternalFilesDir(null), "pin-comparison")
         outputDir.deleteRecursively()
         assertTrue("Could not create screenshot output directory", outputDir.mkdirs() || outputDir.isDirectory)
@@ -84,10 +92,12 @@ class PinVisualComparisonScreenshotTest {
                         arabicMode.value = arabic
                         showHtml.value = true
                     }
+                    composeRule.mainClock.advanceTimeByFrame()
                     composeRule.waitForIdle()
 
                     val html = captureHtmlPin(arabic)
                     composeRule.runOnUiThread { showHtml.value = false }
+                    composeRule.mainClock.advanceTimeByFrame()
                     composeRule.waitForIdle()
                     val native = captureNativePin()
                     val pair = combineSideBySide(html, native)
@@ -125,6 +135,7 @@ class PinVisualComparisonScreenshotTest {
 
         val webView = checkNotNull(viewRef.get())
         evaluateJavaScript(webView, "window.__setLocale($isArabic); true;")
+        composeRule.mainClock.advanceTimeByFrame()
         composeRule.waitForIdle()
 
         val bitmapRef = AtomicReference<Bitmap>()
@@ -139,6 +150,7 @@ class PinVisualComparisonScreenshotTest {
     }
 
     private fun captureNativePin(): Bitmap {
+        composeRule.mainClock.advanceTimeByFrame()
         composeRule.waitForIdle()
         return composeRule
             .onNodeWithTag("native_pin_lock_screen")
