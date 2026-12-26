@@ -253,7 +253,7 @@ const tabsEn=[
 function curTabs(){return isAr?tabsAr:tabsEn}
 
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]))}
-let homeData=null;
+let homeData=null,lastHomeDataJson=null;
 function render(){
  const activeTabs=curTabs(), t=activeTabs[sel], hrs=new Date().getHours();
  $('hello').textContent=isAr?(hrs<12?'صباح الخير':'مساء الخير'):(hrs<12?'Good morning':'Good evening');
@@ -267,7 +267,12 @@ function render(){
    return;
   }
   if(!sel){
-   const extra=(homeData.homeRows||[]).map(r=>`<button class="row glass" style="${rowStyle}" data-action="${esc(r.action)}"><span class="well">${icon(r.icon)}</span><div><b>${esc(r.title)}</b><small>${esc(r.subtitle)}</small></div></button>`).join('');
+    const extra=(homeData.homeRows||[]).map(r=>{
+     const subtitle=r.countdownPrefix!==undefined&&r.countdown!==undefined
+      ? `${esc(r.countdownPrefix)}<span id="homePrayerCountdown">${esc(r.countdown)}</span>`
+      : esc(r.subtitle);
+     return `<button class="row glass" style="${rowStyle}" data-action="${esc(r.action)}"><span class="well">${icon(r.icon)}</span><div><b>${esc(r.title)}</b><small>${subtitle}</small></div></button>`;
+    }).join('');
    $('view').innerHTML=`<div class="gauge glass"><div class="water" id="level" style="height:${Number(homeData.gaugePercent||0)}%"></div>${icon('shield')}<h3 id="state">${esc(homeData.gaugeTitle)}</h3><p id="when">${esc(homeData.gaugeSubtitle)}</p><button class="scan glass" id="scan">${scanLabel}</button></div><div class="niches">${[2,3,1].map(i=>`<button class="glass" data-i="${i}"><span class="well">${icon(activeTabs[i][0])}</span>${activeTabs[i][1]}</button>`).join('')}</div><div style="margin-top:16px">${extra}</div>`;
    return;
   }
@@ -543,7 +548,8 @@ window.__setPage=function(d){
 };
 function onHomeLock(){if(hasHomeBridge()&&typeof window.AsyriaBridge.onHomeLock==="function"){window.AsyriaBridge.onHomeLock()}else{go('pin')}}
 window.__setLocale=function(ar){
- isAr=!!ar;
+ ar=!!ar;if(ar===isAr)return;
+ isAr=ar;
  document.documentElement.lang=isAr?'ar':'en';
  document.documentElement.dir=isAr?'rtl':'ltr';
  if($('splashSub'))$('splashSub').textContent=isAr?'السيادة الرقمية':'Digital Sovereignty';
@@ -560,7 +566,31 @@ window.__setLocale=function(ar){
  if($('home').classList.contains('on'))render();
 };
 window.__setTheme=function(isAmber){phone.classList.toggle("amber",!!isAmber)};
-window.__setHomeData=function(d){homeData=d;if(d&&typeof d.isArabic==='boolean'&&d.isArabic!==isAr){window.__setLocale(d.isArabic);return}if($('home').classList.contains('on')){render()}};
+window.__setHomeData=function(d){
+ if(!d)return;
+ const payloadJson=JSON.stringify(d);
+ if(payloadJson===lastHomeDataJson)return;
+ lastHomeDataJson=payloadJson;
+ homeData=d;
+ if(typeof d.isArabic==='boolean'&&d.isArabic!==isAr){window.__setLocale(d.isArabic);return}
+ if($('home').classList.contains('on')){render()}
+};
+window.__setHomeCountdown=function(countdown){
+ const value=String(countdown??'');
+ if(homeData&&Array.isArray(homeData.homeRows)){
+  const row=homeData.homeRows.find(r=>r&&r.action==='prayer');
+  if(row&&row.countdownPrefix!==undefined){
+   row.countdown=value;
+   row.subtitle=String(row.countdownPrefix)+value;
+   lastHomeDataJson=JSON.stringify(homeData);
+  }
+ }
+ const node=$('homePrayerCountdown');
+ const textNode=node&&node.firstChild;
+ if(textNode&&textNode.nodeType===Node.TEXT_NODE&&textNode.nodeValue!==value){
+  textNode.nodeValue=value;
+ }
+};
 window.__showHomeToast=function(m){toast(m)};
 function hasPinBridge(){return window.AsyriaBridge&&typeof window.AsyriaBridge.onPinKey==="function"}
 window.__setPinUi=function(n,msg,title,percent){if(typeof title==="string"&&title.length){const h=document.querySelector("#pin h2");if(h)h.textContent=title}const p=typeof percent==="number"?percent:Math.max(0,Math.min(6,n))/6*100;$("fill").style.height=p+"%";$("count").textContent=msg||""};
