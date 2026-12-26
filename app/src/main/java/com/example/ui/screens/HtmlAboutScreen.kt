@@ -143,23 +143,13 @@ class AboutJsBridge(
     fun onPageBack() = onBack()
 }
 
-/**
- * Replaces the legacy Compose `AboutScreen` using the exact glass surface, `.row`, `.well`,
- * bundled fonts, SVG symbols, and Cobalt/Amber palette from `assets/ui/index.html`.
- */
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun HtmlAboutScreen(
     isArabic: Boolean,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
     val isAmber = remember(context) { HtmlThemePrefs.isAmber(context) }
-    var pageLoaded by remember { mutableStateOf(false) }
-    val lastDispatchedPayload = remember { mutableStateOf<String?>(null) }
-    val latestOnBack by rememberUpdatedState(onBack)
-
     val payload = remember(isArabic, isAmber) {
         buildAboutPagePayload(
             isArabic = isArabic,
@@ -168,168 +158,11 @@ fun HtmlAboutScreen(
             versionCode = BuildConfig.VERSION_CODE
         )
     }
-    val latestPayload by rememberUpdatedState(payload)
-
-    val assetLoader = remember(context) {
-        WebViewAssetLoader.Builder()
-            .setDomain(PREVIEW_ASSET_HOST)
-            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
-            .build()
-    }
-
-    val webView = remember(context, assetLoader) {
-        WebView(context).apply {
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setBackgroundColor(HtmlThemePrefs.backgroundColor(isAmber))
-            visibility = View.INVISIBLE
-            overScrollMode = View.OVER_SCROLL_NEVER
-            isVerticalScrollBarEnabled = false
-            isHorizontalScrollBarEnabled = false
-            isHapticFeedbackEnabled = true
-
-            var lastInsetsCss = "0px" to Triple("0px", "0px", "0px")
-            fun applyInsetsToPage(view: WebView) {
-                val (top, rest) = lastInsetsCss
-                val (right, bottom, left) = rest
-                val js = buildString {
-                    append("(function(){var r=document.documentElement.style;")
-                    append("r.setProperty('--safe-top','$top');")
-                    append("r.setProperty('--safe-right','$right');")
-                    append("r.setProperty('--safe-bottom','$bottom');")
-                    append("r.setProperty('--safe-left','$left');")
-                    append("})();")
-                }
-                view.evaluateJavascript(js, null)
-            }
-
-            ViewCompat.setOnApplyWindowInsetsListener(this) { view, windowInsets ->
-                val bars = windowInsets.getInsets(
-                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-                )
-                val density = view.resources.displayMetrics.density.coerceAtLeast(1f)
-                lastInsetsCss = "${bars.top / density}px" to Triple(
-                    "${bars.right / density}px",
-                    "${bars.bottom / density}px",
-                    "${bars.left / density}px"
-                )
-                applyInsetsToPage(this)
-                windowInsets
-            }
-
-            settings.apply {
-                javaScriptEnabled = true
-                domStorageEnabled = false
-                allowFileAccess = false
-                allowContentAccess = false
-                @Suppress("DEPRECATION")
-                allowFileAccessFromFileURLs = false
-                @Suppress("DEPRECATION")
-                allowUniversalAccessFromFileURLs = false
-                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                cacheMode = WebSettings.LOAD_NO_CACHE
-                setSupportMultipleWindows(false)
-                javaScriptCanOpenWindowsAutomatically = false
-                mediaPlaybackRequiresUserGesture = true
-                useWideViewPort = false
-                loadWithOverviewMode = false
-                builtInZoomControls = false
-                displayZoomControls = false
-                setSupportZoom(false)
-            }
-
-            addJavascriptInterface(
-                AboutJsBridge(onBack = { post { latestOnBack() } }),
-                PAGE_JS_BRIDGE_NAME
-            )
-
-            webViewClient = object : WebViewClient() {
-                override fun shouldInterceptRequest(
-                    view: WebView,
-                    request: WebResourceRequest
-                ): WebResourceResponse {
-                    val uri = request.url
-                    if (!isAllowedPreviewAssetUri(uri)) {
-                        return blockedAboutResponse()
-                    }
-                    val response = assetLoader.shouldInterceptRequest(uri) ?: return blockedAboutResponse()
-                    if (uri.path?.endsWith(".ttf", ignoreCase = true) == true &&
-                        response.mimeType.isNullOrBlank()
-                    ) {
-                        response.mimeType = "font/ttf"
-                    }
-                    return response
-                }
-
-                override fun shouldOverrideUrlLoading(
-                    view: WebView,
-                    request: WebResourceRequest
-                ): Boolean = !isAllowedPreviewAssetUri(request.url)
-
-                override fun onPageFinished(view: WebView, url: String?) {
-                    super.onPageFinished(view, url)
-                    ViewCompat.requestApplyInsets(view)
-                    applyInsetsToPage(view)
-                    val initialPagePayload = latestPayload.toString()
-                    lastDispatchedPayload.value = initialPagePayload
-                    val initScript = buildString {
-                        append(HtmlThemePrefs.applyThemeJs(HtmlThemePrefs.isAmber(context)))
-                        append("window.__setPage && window.__setPage(")
-                        append(initialPagePayload)
-                        append(");")
-                    }
-                    view.evaluateJavascript(initScript) {
-                        pageLoaded = true
-                        if (view.visibility != View.VISIBLE) {
-                            view.visibility = View.VISIBLE
-                        }
-                    }
-                }
-            }
-
-            loadUrl(PREVIEW_START_URL)
-        }
-    }
-
-    val payloadJson = payload.toString()
-    LaunchedEffect(pageLoaded, payloadJson) {
-        if (pageLoaded && lastDispatchedPayload.value != payloadJson) {
-            lastDispatchedPayload.value = payloadJson
-            webView.evaluateJavascript("window.__setPage && window.__setPage($payloadJson);", null)
-        }
-    }
-
-    BackHandler(enabled = true) {
-        onBack()
-    }
-
-    DisposableEffect(lifecycleOwner, webView) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> webView.onResume()
-                Lifecycle.Event.ON_PAUSE -> webView.onPause()
-                else -> Unit
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-            webView.removeJavascriptInterface(PAGE_JS_BRIDGE_NAME)
-            webView.stopLoading()
-            webView.destroy()
-        }
-    }
-
-    AndroidView(
-        factory = { webView },
-        modifier = Modifier
-            .fillMaxSize()
-            .background(ComposeColor(HtmlThemePrefs.backgroundColor(isAmber)))
-            .testTag("html_about_webview")
-            .semantics {
-                contentDescription = if (isArabic) "حول التطبيق A.SYRIA" else "About A.SYRIA"
-            }
+    NativePageScaffold(
+        payload = payload,
+        isAmber = isAmber,
+        testTag = "native_about_screen",
+        contentDescription = if (isArabic) "حول التطبيق A.SYRIA" else "About A.SYRIA",
+        onBack = onBack
     )
 }

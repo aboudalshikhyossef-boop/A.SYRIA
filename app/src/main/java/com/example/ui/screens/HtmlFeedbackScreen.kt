@@ -191,10 +191,10 @@ fun HtmlFeedbackScreen(
         buildFeedbackPagePayload(isArabic, remaining, resetSecs, isLoading, result, selectedKeys)
     }
 
-    HtmlPageHost(
+    NativePageScaffold(
         payload = payload,
         isAmber = isAmber,
-        testTag = "html_feedback_webview",
+        testTag = "native_feedback_screen",
         contentDescription = if (isArabic) "تخصيص الواجهة" else "UI Customizer",
         onBack = onBack,
         clearDraftSignal = clearDraftSignal,
@@ -227,7 +227,7 @@ fun HtmlFeedbackScreen(
                     selectedKeys = if (key in selectedKeys) selectedKeys - key else selectedKeys + key
                 }
                 action == "apply_selected" -> {
-                    val success = result as? FeedbackResult.Success ?: return@HtmlPageHost
+                    val success = result as? FeedbackResult.Success ?: return@NativePageScaffold
                     val toApply = success.changes.filter { it.key in selectedKeys }
                     if (toApply.isNotEmpty()) {
                         viewModel.applyUIChanges(toApply)

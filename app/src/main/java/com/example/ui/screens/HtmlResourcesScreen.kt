@@ -112,14 +112,14 @@ fun HtmlResourcesScreen(
     val isAmber = remember(context) { HtmlThemePrefs.isAmber(context) }
     val payload = remember(isArabic) { buildResourcesPagePayload(isArabic) }
 
-    HtmlPageHost(
+    NativePageScaffold(
         payload = payload,
         isAmber = isAmber,
-        testTag = "html_resources_webview",
+        testTag = "native_resources_screen",
         contentDescription = if (isArabic) "المصادر والأدلة" else "Security Resources",
         onBack = onClose,
         onAction = { action ->
-            val url = resolveVerifiedResourceUrl(action) ?: return@HtmlPageHost
+            val url = resolveVerifiedResourceUrl(action) ?: return@NativePageScaffold
             runCatching {
                 CustomTabsIntent.Builder()
                     .setShowTitle(true)

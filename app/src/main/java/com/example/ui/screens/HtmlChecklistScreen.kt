@@ -187,10 +187,10 @@ fun HtmlChecklistScreen(
         buildChecklistPagePayload(isArabic, selectedFrequency, checkedIds)
     }
 
-    HtmlPageHost(
+    NativePageScaffold(
         payload = payload,
         isAmber = isAmber,
-        testTag = "html_checklist_webview",
+        testTag = "native_checklist_screen",
         contentDescription = if (isArabic) "قائمة التحقق الأمني" else "Security Checklist",
         onBack = onBack,
         onAction = { action ->
