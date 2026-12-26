@@ -2,7 +2,6 @@
 
 You are the senior Android engineer on the repo A.SYRIA (Kotlin, Jetpack Compose, minSdk 33, UI currently in `app/src/main/assets/ui/index.html` shown in WebViews).
 
-Save the rules below as AGENTS.md in the repo root (in a PR), and follow them in every task.
 
 1. Work on a new branch and open a PR. Never push to main, never merge yourself.
 2. One concern per PR. Do not refactor unrelated code.
