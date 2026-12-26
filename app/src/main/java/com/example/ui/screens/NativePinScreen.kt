@@ -721,6 +721,7 @@ private fun PinKeyButton(
     onClick: () -> Unit
 ) {
     val view = LocalView.current
+    val latestOnClick by rememberUpdatedState(onClick)
     var pressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (pressed && enabled) 0.92f else 1f,
@@ -743,7 +744,7 @@ private fun PinKeyButton(
                 scaleX = scale
                 scaleY = scale
             }
-            .pointerInput(key, enabled, onClick) {
+            .pointerInput(key, enabled) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     if (!enabled) return@awaitEachGesture
@@ -752,7 +753,7 @@ private fun PinKeyButton(
                         // View.performHapticFeedback honors the user's system haptic setting.
                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                         val up = waitForUpOrCancellation()
-                        if (up != null) onClick()
+                        if (up != null) latestOnClick()
                     } finally {
                         pressed = false
                     }
@@ -764,7 +765,7 @@ private fun PinKeyButton(
                 onClick(label) {
                     if (enabled) {
                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                        onClick()
+                        latestOnClick()
                         true
                     } else {
                         false
@@ -830,7 +831,7 @@ private fun PinUnlockFlood(
                 .height(height)
                 .offset(y = with(density) { (maxHeight.toPx() * progress).toDp() })
                 .clip(
-                    androidx.compose.ui.graphics.GenericShape { size, _ ->
+                    androidx.compose.foundation.shape.GenericShape { size, _ ->
                         val leftVertical = with(density) { 80.dp.toPx() }
                         val rightVertical = with(density) { 55.dp.toPx() }
                         moveTo(0f, leftVertical)
