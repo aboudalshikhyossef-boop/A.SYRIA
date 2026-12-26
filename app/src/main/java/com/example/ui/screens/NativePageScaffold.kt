@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,7 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Backspace
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Chat
@@ -39,7 +39,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHost
@@ -56,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -66,11 +66,12 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
-import com.example.ui.design.GlassButton
 import com.example.ui.design.GlassCard
 import com.example.ui.design.GlassSurface
 import com.example.ui.design.system.AyriaDesignSystem
@@ -182,20 +183,17 @@ fun NativePageScaffold(
                                     modifier = Modifier.testTag("native_page_title")
                                 )
                             }
-                            GlassButton(
+                            GlassSurface(
                                 hazeState = hazeState,
-                                onClick = onBack,
-                                modifier = Modifier.size(48.dp),
+                                modifier = Modifier.size(48.dp).clickable(
+                                    role = Role.Button, onClickLabel = backLabel, onClick = onBack
+                                ),
                                 palette = palette,
-                                shape = CircleShape,
-                                hapticFeedbackEnabled = false
+                                shape = CircleShape
                             ) {
-                                Icon(
-                                    imageVector = Icons.Filled.ArrowBack,
-                                    contentDescription = backLabel,
-                                    tint = palette.ink,
-                                    modifier = Modifier.size(22.dp)
-                                )
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Filled.Backspace, contentDescription = backLabel, tint = palette.ink, modifier = Modifier.size(22.dp))
+                                }
                             }
                         }
 
@@ -265,6 +263,47 @@ fun NativePageScaffold(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LegacyPageContent(
+    payload: JSONObject,
+    isArabic: Boolean,
+    palette: AyriaPalette,
+    hazeState: dev.chrisbanes.haze.HazeState,
+    onAction: (String) -> Unit
+) {
+    payload.optJSONObject("hero")?.let { hero ->
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            GlassSurface(
+                hazeState = hazeState,
+                modifier = Modifier.size(width = 210.dp, height = 270.dp),
+                palette = palette,
+                shape = RoundedCornerShape(topStart = 999.dp, topEnd = 999.dp, bottomStart = 44.dp, bottomEnd = 44.dp)
+            ) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    NativePageIcon(hero.optString("icon"), palette, Modifier.size(120.dp))
+                }
+            }
+            if (hero.has("title")) Text(hero.optString("title"), color = palette.titlePrimary, fontFamily = LocalAyriaFonts.current.reemKufi, fontSize = 40.sp, textAlign = TextAlign.Center)
+            if (hero.has("subtitle")) Text(hero.optString("subtitle"), color = palette.titleSecondary, fontFamily = LocalAyriaFonts.current.reemKufi, fontSize = 20.sp, textAlign = TextAlign.Center)
+            if (hero.has("description")) Text(hero.optString("description"), color = palette.soft, fontFamily = LocalAyriaFonts.current.alexandria, fontSize = 13.sp, lineHeight = 23.4.sp, textAlign = TextAlign.Center)
+        }
+    }
+    payload.optJSONArray("rows").toObjectList().forEach { row ->
+        val action = row.optString("action")
+        NativePageRow(
+            title = row.optString("title"),
+            subtitle = row.optString("subtitle"),
+            icon = row.optString("icon"),
+            palette = palette,
+            hazeState = hazeState,
+            onClick = action.takeIf { it.isNotBlank() }?.let { { onAction(it) } }
+        )
     }
 }
 
@@ -346,23 +385,16 @@ private fun SearchableListContent(
         ) {
             categories.forEach { category ->
                 val active = selectedCategory == category
-                GlassButton(
+                GlassSurface(
                     hazeState = hazeState,
-                    onClick = { onCategoryChange(category) },
-                    modifier = Modifier.height(48.dp),
-                    enabled = true,
+                    modifier = Modifier.height(48.dp).defaultMinSize(minWidth = 48.dp)
+                        .clickable(role = Role.Button, onClick = { onCategoryChange(category) }),
                     palette = palette,
-                    shape = RoundedCornerShape(30.dp),
-                    hapticFeedbackEnabled = false
+                    shape = RoundedCornerShape(30.dp)
                 ) {
-                    Text(
-                        category,
-                        color = if (active) palette.titlePrimary else palette.soft,
-                        fontFamily = LocalAyriaFonts.current.alexandria,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1
-                    )
+                    Box(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                        Text(category, color = if (active) palette.titlePrimary else palette.soft, fontFamily = LocalAyriaFonts.current.alexandria, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    }
                 }
             }
         }
@@ -524,8 +556,7 @@ private fun NativePageBlock(
                     subtitle = text,
                     icon = block.optString("icon"),
                     palette = palette,
-                    hazeState = hazeState,
-                    modifier = Modifier.padding(bottom = 12.dp)
+                    hazeState = hazeState
                 )
             } else {
                 GlassSurface(
@@ -720,10 +751,11 @@ private fun NativePageRow(
     footnote: String = "",
     onClick: (() -> Unit)? = null
 ) {
-    val rowModifier = modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+    val rowModifier = modifier.fillMaxWidth().padding(bottom = 12.dp)
+        .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = { onClick() }) else Modifier)
     GlassSurface(
         hazeState = hazeState,
-        modifier = rowModifier.padding(bottom = if (modifier == Modifier) 12.dp else 0.dp),
+        modifier = rowModifier,
         palette = palette,
         shape = RoundedCornerShape(32.dp)
     ) {
@@ -738,8 +770,9 @@ private fun NativePageRow(
                     title,
                     color = palette.ink,
                     fontFamily = LocalAyriaFonts.current.alexandria,
-                    fontWeight = if (checked) FontWeight.Medium else FontWeight.Medium,
-                    fontSize = 14.sp
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 14.sp,
+                    textDecoration = if (checked) TextDecoration.LineThrough else TextDecoration.None
                 )
                 Text(subtitle, color = palette.soft, fontFamily = LocalAyriaFonts.current.alexandria, fontWeight = FontWeight.Light, fontSize = 11.sp, lineHeight = 17.6.sp)
                 if (detail.isNotBlank()) {
@@ -766,24 +799,19 @@ private fun NativePageActionButton(
     modifier: Modifier = Modifier,
     minHeight: androidx.compose.ui.unit.Dp = 48.dp
 ) {
-    GlassButton(
+    GlassSurface(
         hazeState = hazeState,
-        onClick = { onAction(action) },
-        modifier = modifier.height(minHeight),
-        enabled = !disabled,
+        modifier = modifier
+            .height(minHeight)
+            .defaultMinSize(minWidth = 48.dp)
+            .graphicsLayer { alpha = if (disabled) 0.42f else 1f }
+            .then(if (disabled) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = label, onClick = { onAction(action) })),
         palette = palette,
-        shape = RoundedCornerShape(30.dp),
-        hapticFeedbackEnabled = false
+        shape = RoundedCornerShape(30.dp)
     ) {
-        Text(
-            label,
-            color = if (active) palette.titlePrimary else palette.ink,
-            fontFamily = LocalAyriaFonts.current.alexandria,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 2,
-            textAlign = TextAlign.Center
-        )
+        Box(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
+            Text(label, color = if (active) palette.titlePrimary else palette.ink, fontFamily = LocalAyriaFonts.current.alexandria, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 2, textAlign = TextAlign.Center)
+        }
     }
 }
 
@@ -846,20 +874,23 @@ private fun NativeComposer(
                 )
             }
         }
-        GlassButton(
+        GlassSurface(
             hazeState = hazeState,
-            onClick = {
-                val message = value.trim()
-                if (message.isNotEmpty() && !composer.optBoolean("disabled")) {
-                    value = ""
-                    onSend(composer.optString("action"), message)
-                }
-            },
-            modifier = Modifier.height(48.dp),
-            enabled = !composer.optBoolean("disabled"),
-            palette = palette
+            modifier = Modifier.height(48.dp)
+                .graphicsLayer { alpha = if (composer.optBoolean("disabled")) 0.42f else 1f }
+                .then(if (composer.optBoolean("disabled")) Modifier else Modifier.clickable(role = Role.Button) {
+                    val message = value.trim()
+                    if (message.isNotEmpty()) {
+                        value = ""
+                        onSend(composer.optString("action"), message)
+                    }
+                }),
+            palette = palette,
+            shape = RoundedCornerShape(30.dp)
         ) {
-            Icon(Icons.Filled.Send, contentDescription = composer.optString("sendLabel"), tint = palette.ink)
+            Box(Modifier.fillMaxSize().padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                Text(composer.optString("sendLabel"), color = palette.ink, fontSize = 13.sp, fontFamily = LocalAyriaFonts.current.alexandria)
+            }
         }
     }
 }
