@@ -138,19 +138,20 @@ fun GlassSurface(
                 .matchParentSize()
                 .drawWithCache {
                     val glassFill = Brush.linearGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = AyriaGlassTokens.gradientTopAlpha),
-                            Color.White.copy(alpha = AyriaGlassTokens.gradientMiddleAlpha),
-                            Color.White.copy(alpha = AyriaGlassTokens.gradientBottomAlpha)
+                        colorStops = arrayOf(
+                            0f to Color.White.copy(alpha = AyriaGlassTokens.gradientTopAlpha),
+                            0.45f to Color.White.copy(alpha = AyriaGlassTokens.gradientMiddleAlpha),
+                            1f to Color.White.copy(alpha = AyriaGlassTokens.gradientBottomAlpha)
                         ),
                         start = Offset(size.width * 0.94f, size.height * 0.02f),
                         end = Offset(size.width * 0.06f, size.height * 0.98f)
                     )
                     val pointerGlow = pointerPosition.value?.let { pointer ->
                         Brush.radialGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0x38 / 255f),
-                                Color.Transparent
+                            colorStops = arrayOf(
+                                0f to Color.White.copy(alpha = 0x38 / 255f),
+                                0.70f to Color.Transparent,
+                                1f to Color.Transparent
                             ),
                             center = pointer,
                             radius = 150.dp.toPx()
