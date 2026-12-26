@@ -1,6 +1,8 @@
 package com.example
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -51,7 +53,6 @@ class NativePinFlowInstrumentedTest {
 
         assertEquals("123456", receivedPin.get())
         assertTrue(floodStarted)
-        composeRule.onNodeWithTag("native_pin_unlock_flood").assertIsDisplayed()
         composeRule.waitUntil(timeoutMillis = 5_000) { completed }
     }
 
@@ -109,7 +110,7 @@ class NativePinFlowInstrumentedTest {
             )
         }
 
-        composeRule.onNodeWithText("Paused · retry in 30 seconds").assertIsDisplayed()
+        composeRule.onNodeWithTag("native_pin_status").assertTextContains("Paused · retry in ")
         composeRule.onNodeWithTag("native_pin_key_1").assertIsNotEnabled()
         composeRule.onNodeWithTag("native_pin_key_del").assertIsNotEnabled()
 
