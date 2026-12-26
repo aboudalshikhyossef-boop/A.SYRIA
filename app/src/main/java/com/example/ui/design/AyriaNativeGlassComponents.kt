@@ -146,20 +146,24 @@ fun GlassSurface(
                         start = Offset(size.width * 0.94f, size.height * 0.02f),
                         end = Offset(size.width * 0.06f, size.height * 0.98f)
                     )
-                    val pointerGlow = pointerPosition.value?.let { pointer ->
-                        Brush.radialGradient(
-                            colorStops = arrayOf(
-                                0f to Color.White.copy(alpha = 0x38 / 255f),
-                                0.70f to Color.Transparent,
-                                1f to Color.Transparent
-                            ),
-                            center = pointer,
-                            radius = 150.dp.toPx()
-                        )
-                    }
+                    val pointerRadius = 150.dp.toPx()
                     onDrawBehind {
                         drawRect(brush = glassFill)
-                        pointerGlow?.let { drawRect(brush = it) }
+                        // Read pointer state in the draw phase so the CSS reflection
+                        // does not rebuild the cached gradients or recompose content.
+                        pointerPosition.value?.let { pointer ->
+                            drawRect(
+                                brush = Brush.radialGradient(
+                                    colorStops = arrayOf(
+                                        0f to Color.White.copy(alpha = 0x38 / 255f),
+                                        0.70f to Color.Transparent,
+                                        1f to Color.Transparent
+                                    ),
+                                    center = pointer,
+                                    radius = pointerRadius
+                                )
+                            )
+                        }
                     }
                 }
         )
