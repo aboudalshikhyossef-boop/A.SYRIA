@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -151,6 +152,36 @@ class NativePinFlowInstrumentedTest {
         assertEquals("112233", receivedPin.get())
         assertEquals("Six fast taps must submit one PIN only", 1, verifyCount.get())
         composeRule.onNodeWithText("رمز غير صحيح.").assertIsDisplayed()
+    }
+
+    @Test
+    fun arabicKeypadRemainsLeftToRightAndEveryKeyHasAnAccessibleLabel() {
+        composeRule.setContent {
+            NativePinLockScreen(
+                isArabic = true,
+                failedAttempts = 0,
+                lockoutUntilMillis = 0L,
+                recoveryMode = false,
+                onVerify = { _, result -> result(false) },
+                onForgotPin = {},
+                onResetPin = { _, result -> result(false) },
+                onUnlockAnimationStarted = {},
+                onUnlockAnimationComplete = {}
+            )
+        }
+        composeRule.waitForIdle()
+
+        val first = composeRule.onNodeWithTag("native_pin_key_1")
+            .fetchSemanticsNode().boundsInRoot
+        val third = composeRule.onNodeWithTag("native_pin_key_3")
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue("Arabic keypad should keep 1 at the left and 3 at the right", first.left < third.left)
+
+        (0..9).forEach { digit ->
+            composeRule.onNodeWithContentDescription(digit.toString()).assertExists()
+        }
+        composeRule.onNodeWithContentDescription("Biometric").assertExists()
+        composeRule.onNodeWithContentDescription("Delete").assertExists()
     }
 
     @Test
