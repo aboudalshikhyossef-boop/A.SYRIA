@@ -265,9 +265,16 @@ private fun NativePinScreen(
         }
     }
 
-    // The persisted cooldown applies to every PIN verification mode. The
-    // startup overlay keeps biometric recovery reachable while numeric input is blocked.
-    val cooldownSeconds = computeCooldownSeconds(lockoutUntilMillis, nowMillis)
+    // A persisted cooldown blocks password verification/change/disable, but a
+    // successful device-biometric recovery is explicitly allowed to replace the PIN.
+    val cooldownApplies = currentMode == HtmlPinMode.LOCK ||
+        currentMode == HtmlPinMode.VERIFY_CURRENT_CHANGE ||
+        currentMode == HtmlPinMode.VERIFY_CURRENT_DISABLE
+    val cooldownSeconds = if (cooldownApplies) {
+        computeCooldownSeconds(lockoutUntilMillis, nowMillis)
+    } else {
+        0
+    }
     val cooldownFraction = if (cooldownSeconds > 0) {
         ((lockoutUntilMillis - nowMillis).coerceAtLeast(0L).toFloat() /
             NATIVE_PIN_LOCKOUT_MS.toFloat()).coerceIn(0f, 1f)
@@ -325,7 +332,14 @@ private fun NativePinScreen(
                 scope.launch {
                     if (!valid) {
                         finishVerificationFailure(
-                            if (latestArabic) "رمز غير صحيح." else "Incorrect app PIN."
+                            when (mode) {
+                                HtmlPinMode.LOCK -> if (latestArabic) "رمز غير صحيح." else "Incorrect app PIN."
+                                else -> if (latestArabic) {
+                                    "الرمز غير صحيح أو مهلة الانتظار فعّالة."
+                                } else {
+                                    "Incorrect PIN or cooldown is active."
+                                }
+                            }
                         )
                         return@launch
                     }
@@ -452,10 +466,14 @@ private fun NativePinScreen(
         // derived value captured by the previous composition. This closes the
         // same-frame window after digit six sets isVerifying.
         if (isVerifying || isUnlocking) return
-        val lockoutActive = computeCooldownSeconds(
-            lockoutUntilMillis,
-            System.currentTimeMillis()
-        ) > 0
+        val lockoutActive = (
+            currentMode == HtmlPinMode.LOCK ||
+                currentMode == HtmlPinMode.VERIFY_CURRENT_CHANGE ||
+                currentMode == HtmlPinMode.VERIFY_CURRENT_DISABLE
+            ) && computeCooldownSeconds(
+                lockoutUntilMillis,
+                System.currentTimeMillis()
+            ) > 0
 
         if (key == "touch") {
             clearEntryBuffer()
