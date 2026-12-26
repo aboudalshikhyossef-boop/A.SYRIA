@@ -41,27 +41,33 @@ class PinVisualComparisonScreenshotTest {
     fun capturesHtmlVsComposeForBothThemesAndLanguages() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val outputDir = File(context.getExternalFilesDir(null), "pin-comparison")
+        outputDir.deleteRecursively()
         assertTrue("Could not create screenshot output directory", outputDir.mkdirs() || outputDir.isDirectory)
+        val originalAmber = HtmlThemePrefs.isAmber(context)
 
-        listOf(false, true).forEach { amber ->
-            listOf(true, false).forEach { arabic ->
-                HtmlThemePrefs.setAmber(context, amber)
+        try {
+            listOf(false, true).forEach { amber ->
+                listOf(true, false).forEach { arabic ->
+                    HtmlThemePrefs.setAmber(context, amber)
 
-                val html = captureHtmlPin(arabic)
-                val native = captureNativePin(arabic)
-                val pair = combineSideBySide(html, native)
+                    val html = captureHtmlPin(arabic)
+                    val native = captureNativePin(arabic)
+                    val pair = combineSideBySide(html, native)
 
-                val themeName = if (amber) "amber" else "cobalt"
-                val languageName = if (arabic) "ar" else "en"
-                val file = File(outputDir, "pin-$themeName-$languageName.png")
-                FileOutputStream(file).use { stream ->
-                    assertTrue("PNG encoder failed for $file", pair.compress(Bitmap.CompressFormat.PNG, 100, stream))
+                    val themeName = if (amber) "amber" else "cobalt"
+                    val languageName = if (arabic) "ar" else "en"
+                    val file = File(outputDir, "pin-$themeName-$languageName.png")
+                    FileOutputStream(file).use { stream ->
+                        assertTrue("PNG encoder failed for $file", pair.compress(Bitmap.CompressFormat.PNG, 100, stream))
+                    }
+
+                    pair.recycle()
+                    html.recycle()
+                    native.recycle()
                 }
-
-                pair.recycle()
-                html.recycle()
-                native.recycle()
             }
+        } finally {
+            HtmlThemePrefs.setAmber(context, originalAmber)
         }
     }
 
