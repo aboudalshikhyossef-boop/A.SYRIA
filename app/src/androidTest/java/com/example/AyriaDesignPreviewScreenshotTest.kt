@@ -161,7 +161,9 @@ class AyriaDesignPreviewScreenshotTest {
             }
         }
 
-        return if (completed.await(2, TimeUnit.SECONDS)) result.get() else null
+        // API 33 emulator WebView can deliver evaluateJavascript callbacks later than two seconds.
+        // Keep the operation bounded, but allow a realistic CI-device callback window.
+        return if (completed.await(10, TimeUnit.SECONDS)) result.get() else null
     }
 
     @Test
