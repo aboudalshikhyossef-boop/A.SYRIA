@@ -12,7 +12,6 @@ case "$api_level" in
     ;;
 esac
 
-artifact_dir="artifacts/pin-api-$api_level"
 additional_output_dir="app/build/outputs/connected_android_test_additional_output/debug/connected"
 required_images="
 pin-cobalt-ar.png
@@ -20,9 +19,6 @@ pin-cobalt-en.png
 pin-amber-ar.png
 pin-amber-en.png
 "
-
-rm -rf "$artifact_dir"
-mkdir -p "$artifact_dir/pin-comparison"
 
 echo "Running Android instrumentation tests on API $api_level."
 set +e
@@ -42,9 +38,6 @@ else
     if [ -z "$source_file" ] || [ ! -s "$source_file" ]; then
       echo "::error::Required PIN comparison image is missing: $image_name"
       missing_images=1
-    elif ! cp "$source_file" "$artifact_dir/pin-comparison/$image_name"; then
-      echo "::error::Could not copy required PIN comparison image: $image_name"
-      missing_images=1
     fi
   done
 fi
@@ -52,7 +45,7 @@ fi
 # Capture temporary measurements once before their instrumentation is removed.
 timing_output="$(adb logcat -d -s ASYRIA_PIN_TIMING:I 2>/dev/null || true)"
 if [ -n "$timing_output" ]; then
-  printf '%s\n' "$timing_output" | tee "$artifact_dir/pin-timing.log"
+  printf '%s\n' "$timing_output"
 else
   echo "::notice::No ASYRIA_PIN_TIMING measurements were emitted by this emulator run."
 fi
