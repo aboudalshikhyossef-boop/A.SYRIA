@@ -11,6 +11,7 @@ import androidx.compose.animation.core.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -283,20 +284,19 @@ private fun NativePinScreen(
     }
     val waterTarget = when {
         cooldownSeconds > 0 -> cooldownFraction
-        isUnlocking -> 1f
+        isVerifying || isUnlocking -> 1f
         else -> digitCount / NATIVE_PIN_LENGTH.toFloat()
     }
     val waterFraction by animateFloatAsState(
         targetValue = waterTarget,
-        animationSpec = tween(
-            durationMillis = if (cooldownSeconds > 0) 180 else 450,
-            easing = androidx.compose.ui.graphics.PathEasing(
-                androidx.compose.ui.graphics.Path().apply {
-                    moveTo(0f, 0f)
-                    cubicTo(0.3f, 1.5f, 0.5f, 1f, 1f, 1f)
-                }
+        animationSpec = when {
+            isVerifying || isUnlocking -> snap()
+            cooldownSeconds > 0 -> tween(durationMillis = 180)
+            else -> tween(
+                durationMillis = 450,
+                easing = CubicBezierEasing(0.3f, 1.5f, 0.5f, 1f)
             )
-        ),
+        },
         label = "native_pin_water_fill"
     )
 
@@ -316,6 +316,9 @@ private fun NativePinScreen(
     fun startUnlockFlood() {
         if (isUnlocking) return
         isUnlocking = true
+        clearEntryBuffer()
+        clearFirstEntryBuffer()
+        isVerifying = false
         transientMessage = null
     }
 
@@ -445,6 +448,7 @@ private fun NativePinScreen(
                         HtmlPinMode.SETUP_CREATE
                     }
                 } else {
+                    clearFirstEntryBuffer()
                     submitNewPin(candidate, mode)
                 }
             }
@@ -840,8 +844,8 @@ private fun PinUnlockFlood(
                 .offset(y = with(density) { (maxHeight.toPx() * progress).toDp() })
                 .clip(
                     RoundedCornerShape(
-                        topStart = 45.percentDp(),
-                        topEnd = 55.percentDp(),
+                        topStart = 72.dp,
+                        topEnd = 88.dp,
                         bottomStart = 0.dp,
                         bottomEnd = 0.dp
                     )
@@ -859,5 +863,3 @@ private fun PinUnlockFlood(
     }
 }
 
-private val Int.percentDp: androidx.compose.ui.unit.Dp
-    get() = (this / 100f * 160f).dp
