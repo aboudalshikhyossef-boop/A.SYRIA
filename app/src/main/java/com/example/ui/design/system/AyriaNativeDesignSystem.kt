@@ -109,13 +109,13 @@ fun AyriaDesignSystem(
 private fun loadAyriaFonts(context: Context): AyriaFontFamilies {
     val assets = context.assets
     val alexandria = FontFamily(
-        Font(assets, "ui/fonts/alexandria_300.ttf", FontWeight.Light),
-        Font(assets, "ui/fonts/alexandria_500.ttf", FontWeight.Medium),
-        Font(assets, "ui/fonts/alexandria_700.ttf", FontWeight.Bold)
+        Font("ui/fonts/alexandria_300.ttf", assets, FontWeight.Light),
+        Font("ui/fonts/alexandria_500.ttf", assets, FontWeight.Medium),
+        Font("ui/fonts/alexandria_700.ttf", assets, FontWeight.Bold)
     )
     val reemKufi = FontFamily(
-        Font(assets, "ui/fonts/reem_kufi_500.ttf", FontWeight.Medium),
-        Font(assets, "ui/fonts/reem_kufi_700.ttf", FontWeight.Bold)
+        Font("ui/fonts/reem_kufi_500.ttf", assets, FontWeight.Medium),
+        Font("ui/fonts/reem_kufi_700.ttf", assets, FontWeight.Bold)
     )
     return AyriaFontFamilies(alexandria = alexandria, reemKufi = reemKufi)
 }
