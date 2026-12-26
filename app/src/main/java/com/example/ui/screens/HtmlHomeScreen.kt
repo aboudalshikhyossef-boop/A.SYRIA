@@ -257,7 +257,9 @@ fun HtmlHomeScreen(
                     "prayer",
                     "book",
                     if (isArabic) "مواقيت الصلاة" else "Prayer Times",
-                    "$displayPrayerName $nextPrayerTime · $nextPrayerCountdown"
+                    "$displayPrayerName $nextPrayerTime · $nextPrayerCountdown",
+                    countdownPrefix = "$displayPrayerName $nextPrayerTime · ",
+                    countdown = nextPrayerCountdown
                 )
             )
             put(
@@ -588,7 +590,6 @@ fun HtmlHomeScreen(
                             isAmber = newAmber
                             HtmlThemePrefs.setAmber(context, newAmber)
                             setBackgroundColor(HtmlThemePrefs.backgroundColor(newAmber))
-                            pushHomeData(this)
                         }
                     },
                     onTabChanged = { index ->
@@ -628,11 +629,12 @@ fun HtmlHomeScreen(
                     val savedAmber = HtmlThemePrefs.isAmber(context)
                     val initScript = buildString {
                         append(HtmlThemePrefs.applyThemeJs(savedAmber))
-                        append("window.__setLocale && window.__setLocale(${latestArabic});")
                         append("go('home');")
-                        append("window.__setHomeData && window.__setHomeData(")
-                        append(buildHomePayloadJson().toString())
-                        append(");")
+                        if (latestScreenActive) {
+                            append("window.__setHomeData && window.__setHomeData(")
+                            append(buildHomePayloadJson().toString())
+                            append(");")
+                        }
                     }
                     view.evaluateJavascript(initScript) {
                         pageLoaded = true
@@ -649,11 +651,13 @@ fun HtmlHomeScreen(
     }
 
     pushHomeData = { view ->
-        val json = buildHomePayloadJson().toString()
-        view.evaluateJavascript(
-            "window.__setLocale && window.__setLocale($isArabic);window.__setHomeData && window.__setHomeData($json);",
-            null
-        )
+        if (latestScreenActive) {
+            val json = buildHomePayloadJson().toString()
+            view.evaluateJavascript(
+                "window.__setHomeData && window.__setHomeData($json);",
+                null
+            )
+        }
     }
 
     LaunchedEffect(pageLoaded, isScreenActive) {
@@ -670,9 +674,10 @@ fun HtmlHomeScreen(
                 }
                 webView.setBackgroundColor(HtmlThemePrefs.backgroundColor(savedAmber))
                 webView.evaluateJavascript(
-                    "${HtmlThemePrefs.applyThemeJs(savedAmber)}window.__setLocale && window.__setLocale($isArabic);",
+                    HtmlThemePrefs.applyThemeJs(savedAmber),
                     null
                 )
+                pushHomeData(webView)
             } else {
                 webView.onPause()
             }
@@ -680,11 +685,20 @@ fun HtmlHomeScreen(
     }
 
     LaunchedEffect(
-        pageLoaded, isAmber, posture, nextPrayerName, nextPrayerTime, nextPrayerCountdown,
+        pageLoaded, isAmber, posture, nextPrayerName, nextPrayerTime,
         qiblaDirection, connectionType, ipAddress, batteryPct, ambientInsight, appPinEnabled, isArabic
     ) {
-        if (pageLoaded) {
+        if (pageLoaded && isScreenActive) {
             pushHomeData(webView)
+        }
+    }
+
+    LaunchedEffect(pageLoaded, isScreenActive, nextPrayerCountdown) {
+        if (pageLoaded && isScreenActive) {
+            webView.evaluateJavascript(
+                "window.__setHomeCountdown && window.__setHomeCountdown(${JSONObject.quote(nextPrayerCountdown)});",
+                null
+            )
         }
     }
 
@@ -726,10 +740,20 @@ fun HtmlHomeScreen(
     )
 }
 
-private fun rowJson(action: String, icon: String, title: String, subtitle: String): JSONObject =
-    JSONObject().apply {
-        put("action", action)
-        put("icon", icon)
-        put("title", title)
-        put("subtitle", subtitle)
+private fun rowJson(
+    action: String,
+    icon: String,
+    title: String,
+    subtitle: String,
+    countdownPrefix: String? = null,
+    countdown: String? = null
+): JSONObject = JSONObject().apply {
+    put("action", action)
+    put("icon", icon)
+    put("title", title)
+    put("subtitle", subtitle)
+    if (countdownPrefix != null && countdown != null) {
+        put("countdownPrefix", countdownPrefix)
+        put("countdown", countdown)
     }
+}
