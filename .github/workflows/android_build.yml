@@ -35,7 +35,7 @@ jobs:
         uses: gradle/actions/wrapper-validation@v6
 
       - name: Validate CI shell helpers
-        run: sh -n scripts/ci/wait-for-android-package-manager.sh
+        run: sh -n scripts/ci/wait-for-android-package-manager.sh && sh -n scripts/ci/run-instrumentation.sh
 
       - name: Generate temporary debug keystore
         shell: bash
@@ -93,6 +93,7 @@ jobs:
 
   instrumentation-tests:
     name: Instrumentation tests (Android ${{ matrix.api-level }})
+    needs: build-and-test
     runs-on: ubuntu-24.04
     env:
       GIT_CONFIG_COUNT: 1
@@ -100,6 +101,7 @@ jobs:
       GIT_CONFIG_VALUE_0: main
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         include:
           - api-level: '33'
@@ -258,23 +260,13 @@ jobs:
           emulator-boot-timeout: 900
           disable-animations: true
           pre-emulator-launch-script: 'grep -E "^(target|image.sysdir.1|hw.ramSize|disk.dataPartition.size)=" "$ANDROID_AVD_HOME/test.avd/config.ini"'
-          script: |
-            set +e
-            sh scripts/ci/wait-for-android-package-manager.sh ./gradlew connectedDebugAndroidTest --no-configuration-cache --stacktrace --build-cache
-            test_status=$?
+          script: sh scripts/ci/run-instrumentation.sh ${{ matrix.api-level }}
 
-            artifact_dir="artifacts/pin-api-${{ matrix.api-level }}"
-            mkdir -p "$artifact_dir"
-            adb pull "/sdcard/Android/data/com.asyria.v4.preview/files/pin-comparison" "$artifact_dir/pin-comparison" || true
-            adb logcat -d -s ASYRIA_PIN_TIMING:I | tee "$artifact_dir/pin-timing.log" || true
-
-            exit "$test_status"
-
-      - name: Upload PIN screenshot and timing artifacts
+      - name: Upload PIN comparison images and temporary timing measurements
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: pin-screen-comparison-api-${{ matrix.api-level }}
           path: artifacts/pin-api-${{ matrix.api-level }}/
           retention-days: 14
-          if-no-files-found: warn
+          if-no-files-found: error
