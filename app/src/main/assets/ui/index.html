@@ -394,7 +394,7 @@ function renderBlock(b,rowStyle){
 function bindPageInteractions(pv){
  pv.onfocusin=e=>{
   const f=e.target.closest('[data-field-id]');
-  if(f)pendingPageFocusId=f.dataset.fieldId;
+  pendingPageFocusId=f?f.dataset.fieldId:null;
  };
  pv.oninput=e=>{
   const f=e.target.closest('[data-field-id]');
