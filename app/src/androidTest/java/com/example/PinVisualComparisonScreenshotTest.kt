@@ -6,7 +6,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.webkit.WebView
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
@@ -120,7 +120,7 @@ class PinVisualComparisonScreenshotTest {
     }
 
     private fun captureHtmlPin(isArabic: Boolean): Bitmap {
-        composeRule.onNodeWithTag("html_pin_lock_webview").assertExists()
+        composeRule.onNodeWithTag("html_pin_lock_webview").assertIsDisplayed()
 
         val viewRef = AtomicReference<WebView?>()
         composeRule.waitUntil(timeoutMillis = 20_000) {

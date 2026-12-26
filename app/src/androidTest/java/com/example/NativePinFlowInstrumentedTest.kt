@@ -1,8 +1,7 @@
 package com.example
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertExists
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -96,7 +95,7 @@ class NativePinFlowInstrumentedTest {
         assertEquals(1, verifyCount.get())
         assertTrue(!floodStarted)
         composeRule.onNodeWithText("Incorrect app PIN.").assertIsDisplayed()
-        composeRule.onNodeWithTag("native_pin_unlock_flood").assertDoesNotExist()
+        composeRule.onNodeWithTag("native_pin_unlock_flood").assertIsNotDisplayed()
     }
 
     @Test
@@ -211,10 +210,10 @@ class NativePinFlowInstrumentedTest {
         assertTrue("Arabic keypad should keep 1 at the left and 3 at the right", first.left < third.left)
 
         (0..9).forEach { digit ->
-            composeRule.onNodeWithContentDescription(digit.toString()).assertExists()
+            composeRule.onNodeWithContentDescription(digit.toString()).assertIsDisplayed()
         }
-        composeRule.onNodeWithContentDescription("البصمة").assertExists()
-        composeRule.onNodeWithContentDescription("حذف").assertExists()
+        composeRule.onNodeWithContentDescription("البصمة").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("حذف").assertIsDisplayed()
     }
 
     @Test
@@ -238,9 +237,11 @@ class NativePinFlowInstrumentedTest {
             )
         }
 
+        val keyBounds = composeRule.onNodeWithTag("native_pin_key_1")
+            .fetchSemanticsNode().boundsInRoot
         composeRule.onNodeWithTag("native_pin_key_1").performTouchInput {
             down(center)
-            moveTo(androidx.compose.ui.geometry.Offset(size.width + 32f, center.y), durationMillis = 120)
+            moveTo(androidx.compose.ui.geometry.Offset(keyBounds.right + 32f, keyBounds.center.y), delayMillis = 120)
             up()
         }
 
