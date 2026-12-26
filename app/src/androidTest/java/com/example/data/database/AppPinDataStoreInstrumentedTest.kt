@@ -1,6 +1,7 @@
 package com.example.data.database
 
 import android.content.Context
+import android.content.ContextWrapper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.data.SovereignDataStore
@@ -11,18 +12,26 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
+import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class AppPinDataStoreInstrumentedTest {
 
     @Test
     fun correctWrongAndFiveFailedAttemptsKeepExistingLockoutPolicy() = runBlocking {
-        val context = ApplicationProvider.getApplicationContext<Context>()
+        val baseContext = ApplicationProvider.getApplicationContext<Context>()
+        val isolatedFiles = File(baseContext.cacheDir, "pin-datastore-test-${UUID.randomUUID()}/files")
+        assertTrue(isolatedFiles.mkdirs())
+        val context = object : ContextWrapper(baseContext) {
+            override fun getApplicationContext(): Context = this
+            override fun getFilesDir(): File = isolatedFiles
+        }
         val store = SovereignDataStore(context)
         val testPin = "258369"
 
-        store.disableAppPin()
         try {
+            store.disableAppPin()
             store.enableAppPin(testPin)
 
             assertTrue("The correct PIN should verify", store.verifyAppPin(testPin))
@@ -45,6 +54,7 @@ class AppPinDataStoreInstrumentedTest {
             assertTrue(stillLocked.lockoutUntilMillis > System.currentTimeMillis())
         } finally {
             store.disableAppPin()
+            isolatedFiles.parentFile?.deleteRecursively()
         }
     }
 }
