@@ -23,6 +23,7 @@ import com.example.ui.viewmodel.PrayerViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -118,7 +119,7 @@ class NotificationsAndStartupTest {
     }
 
     @Test
-    fun internalHtmlScreensStartInvisibleBeforePageInjectionWhilePreviewStartsVisible() {
+    fun nativeAboutDoesNotCreateWebViewWhileRemainingHtmlScreensKeepTheirVisibilityRules() {
         val previewActivity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         previewActivity.setContent {
             MyApplicationTheme(darkTheme = true, dynamicColor = false) {
@@ -137,13 +138,7 @@ class NotificationsAndStartupTest {
             }
         }
         ShadowLooper.idleMainLooper()
-        val aboutWebView = findFirstWebView(aboutActivity.window.decorView)
-        assertNotNull(aboutWebView)
-        assertEquals(
-            "Internal HTML screen WebView must remain INVISIBLE until destination injection completes",
-            View.INVISIBLE,
-            aboutWebView!!.visibility
-        )
+        assertNull("Native About must not create a WebView", findFirstWebView(aboutActivity.window.decorView))
 
         val homeActivity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         homeActivity.setContent {
