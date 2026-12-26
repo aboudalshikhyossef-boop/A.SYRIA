@@ -188,7 +188,8 @@ object AyriaSpacingTokens {
 /** Radii are taken from the HTML controls and surfaces rather than the legacy kit. */
 object AyriaRadiusTokens {
     val phone = 46.dp
-    val card = 32.dp
+    val card = RoundedCornerShape(32.dp)
+    val cardRadius = 32.dp
     val row = 32.dp
     val niche = 40.dp
     val scan = 30.dp
