@@ -642,7 +642,7 @@ private fun PinWaterVessel(
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(1.8f)
+                    .requiredWidth(187.dp)
                     .fillMaxHeight(fillFraction.coerceIn(0f, 1f))
                     .clip(
                         RoundedCornerShape(
@@ -656,7 +656,7 @@ private fun PinWaterVessel(
             )
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(1.8f)
+                    .requiredWidth(187.dp)
                     .fillMaxHeight(fillFraction.coerceIn(0f, 1f))
                     .padding(top = 7.dp)
                     .clip(
