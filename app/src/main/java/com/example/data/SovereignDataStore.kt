@@ -1,9 +1,6 @@
 package com.example.data
 
 import android.content.Context
-import android.os.SystemClock
-import android.util.Log
-import com.asyria.v4.BuildConfig
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
@@ -11,19 +8,8 @@ import com.example.data.database.SovereigntyCipher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
-import java.util.Locale
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "sovereign_settings")
-
-/** Temporary debug-only PIN timing metrics. No credentials or PIN material are included. */
-private fun logAppPinTiming(stage: String, startedAtNanos: Long) {
-    if (!BuildConfig.DEBUG) return
-    val elapsedMs = (SystemClock.elapsedRealtimeNanos() - startedAtNanos) / 1_000_000.0
-    Log.i(
-        "ASYRIA_PIN_TIMING",
-        "$stage=${String.format(Locale.US, "%.3f", elapsedMs)}"
-    )
-}
 
 data class AppPinSettingsSnapshot(
     val hasCredential: Boolean,
@@ -177,30 +163,20 @@ class SovereignDataStore(private val context: Context) {
     /** Saves only an encrypted, salted verifier; enabling is committed atomically with it. */
     suspend fun enableAppPin(pin: String) {
         val encryptedRecord = com.example.data.database.AppPinSecurity.createEncryptedRecord(pin)
-        val writeStarted = SystemClock.elapsedRealtimeNanos()
-        try {
-            context.dataStore.edit { preferences ->
-                preferences[APP_PIN_CREDENTIAL] = encryptedRecord
-                preferences[APP_PIN_ENABLED] = true
-                preferences[APP_PIN_FAILED_ATTEMPTS] = 0
-                preferences[APP_PIN_LOCKOUT_UNTIL] = 0L
-            }
-        } finally {
-            logAppPinTiming("datastore_enable_write_ms", writeStarted)
+        context.dataStore.edit { preferences ->
+            preferences[APP_PIN_CREDENTIAL] = encryptedRecord
+            preferences[APP_PIN_ENABLED] = true
+            preferences[APP_PIN_FAILED_ATTEMPTS] = 0
+            preferences[APP_PIN_LOCKOUT_UNTIL] = 0L
         }
     }
 
     suspend fun disableAppPin() {
-        val writeStarted = SystemClock.elapsedRealtimeNanos()
-        try {
-            context.dataStore.edit { preferences ->
-                preferences.remove(APP_PIN_CREDENTIAL)
-                preferences[APP_PIN_ENABLED] = false
-                preferences[APP_PIN_FAILED_ATTEMPTS] = 0
-                preferences[APP_PIN_LOCKOUT_UNTIL] = 0L
-            }
-        } finally {
-            logAppPinTiming("datastore_disable_write_ms", writeStarted)
+        context.dataStore.edit { preferences ->
+            preferences.remove(APP_PIN_CREDENTIAL)
+            preferences[APP_PIN_ENABLED] = false
+            preferences[APP_PIN_FAILED_ATTEMPTS] = 0
+            preferences[APP_PIN_LOCKOUT_UNTIL] = 0L
         }
     }
 
@@ -208,9 +184,7 @@ class SovereignDataStore(private val context: Context) {
     suspend fun verifyAppPin(pin: String): Boolean {
         var verified = false
         val now = System.currentTimeMillis()
-        val transactionStarted = SystemClock.elapsedRealtimeNanos()
-        try {
-            context.dataStore.edit { preferences ->
+        context.dataStore.edit { preferences ->
             val lockoutUntil = preferences[APP_PIN_LOCKOUT_UNTIL] ?: 0L
             if (lockoutUntil > now) return@edit
 
@@ -235,9 +209,6 @@ class SovereignDataStore(private val context: Context) {
                     preferences[APP_PIN_FAILED_ATTEMPTS] = attempts
                 }
             }
-            }
-        } finally {
-            logAppPinTiming("datastore_verify_transaction_ms", transactionStarted)
         }
         return verified
     }
