@@ -448,15 +448,22 @@ private fun NativePinScreen(
     }
 
     fun handleKey(key: String) {
-        if (isAllInputBlocked) return
+        // Read the source states directly in the event callback rather than a
+        // derived value captured by the previous composition. This closes the
+        // same-frame window after digit six sets isVerifying.
+        if (isVerifying || isUnlocking) return
+        val lockoutActive = computeCooldownSeconds(
+            lockoutUntilMillis,
+            System.currentTimeMillis()
+        ) > 0
+
         if (key == "touch") {
-            if (isVerifying || isUnlocking) return
             clearEntryBuffer()
             transientMessage = latestBiometric()
             return
         }
         if (key == "del") {
-            if (isNumericInputBlocked) return
+            if (lockoutActive) return
             if (digitCount > 0) {
                 digitCount -= 1
                 pinBuffer[digitCount] = '\u0000'
@@ -464,7 +471,7 @@ private fun NativePinScreen(
             transientMessage = null
             return
         }
-        if (isNumericInputBlocked || key.length != 1 || key[0] !in '0'..'9') return
+        if (lockoutActive || key.length != 1 || key[0] !in '0'..'9') return
         if (digitCount >= NATIVE_PIN_LENGTH) return
         transientMessage = null
         pinBuffer[digitCount] = key[0]
