@@ -556,7 +556,10 @@ function mountComposer(c){
 window.__setPage=function(d){
  if(!d)return;
  const payloadJson=JSON.stringify(d);
- if(payloadJson===lastPagePayloadJson&&!d.resetDrafts)return;
+ if(payloadJson===lastPagePayloadJson&&!d.resetDrafts){
+  if(d.scrollToBottom){const pv=$('pageView');pv.scrollTop=pv.scrollHeight}
+  return;
+ }
  lastPagePayloadJson=payloadJson;
  if(d.mode==='blocks'){
   if(d.resetDrafts)window.__clearPageDraft();
