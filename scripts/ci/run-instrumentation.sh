@@ -27,7 +27,7 @@ test_status=$?
 set -e
 
 # AGP collects PlatformTestStorageRegistry output here after the test process
-# finishes. Copy each named image out explicitly so the artifact layout is stable.
+# finishes. Verify every required image in the directory before the job succeeds.
 missing_images=0
 if [ ! -d "$additional_output_dir" ]; then
   echo "::error::AGP additional test output directory is missing: $additional_output_dir"
