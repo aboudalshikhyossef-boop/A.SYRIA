@@ -188,10 +188,10 @@ fun HtmlGeminiChatScreen(
         buildChatPagePayload(isArabic, messages, isTyping, lastError, confirmingClear)
     }
 
-    HtmlPageHost(
+    NativePageScaffold(
         payload = payload,
         isAmber = isAmber,
-        testTag = "html_chat_webview",
+        testTag = "native_gemini_chat_screen",
         contentDescription = if (isArabic) "المساعد الذكي" else "Gemini Assistant",
         onBack = {
             if (confirmingClear) confirmingClear = false else onBack()
@@ -215,7 +215,7 @@ fun HtmlGeminiChatScreen(
                 }
                 action == "retry_last" -> viewModel.retryLastMessage(uiConfig)
                 action.startsWith("prompt:") -> {
-                    val prompt = starterMap[action.removePrefix("prompt:")] ?: return@HtmlPageHost
+                    val prompt = starterMap[action.removePrefix("prompt:")] ?: return@NativePageScaffold
                     if (!isTyping) viewModel.sendMessage(prompt, uiConfig)
                 }
             }

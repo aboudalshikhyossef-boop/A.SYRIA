@@ -421,10 +421,10 @@ fun HtmlAcademyScreen(
         }
     }
 
-    HtmlPageHost(
+    NativePageScaffold(
         payload = payload,
         isAmber = isAmber,
-        testTag = "html_academy_webview",
+        testTag = "native_academy_screen",
         contentDescription = if (isArabic) "الأكاديمية والتدريب" else "Security Academy",
         onBack = {
             if (selectedModuleId != null) {
@@ -459,8 +459,8 @@ fun HtmlAcademyScreen(
                     selectedOption = action.removePrefix("opt:").toIntOrNull()
                 }
                 action == "submit_answer" && !answered -> {
-                    val choice = selectedOption ?: return@HtmlPageHost
-                    val current = scenarios.getOrNull(scenarioIndex) ?: return@HtmlPageHost
+                    val choice = selectedOption ?: return@NativePageScaffold
+                    val current = scenarios.getOrNull(scenarioIndex) ?: return@NativePageScaffold
                     answered = true
                     if (choice == current.correctIndex) {
                         viewModel.addCyberScore(10)

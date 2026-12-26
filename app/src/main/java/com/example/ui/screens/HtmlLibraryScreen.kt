@@ -419,10 +419,10 @@ fun HtmlLibraryScreen(
         )
     }
 
-    HtmlPageHost(
+    NativePageScaffold(
         payload = payload,
         isAmber = isAmber,
-        testTag = "html_library_webview",
+        testTag = "native_library_screen",
         contentDescription = if (isArabic) "مكتبة السكينة" else "Quiet Library",
         onBack = onBack,
         clearDraftSignal = clearDraftSignal,

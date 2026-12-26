@@ -641,7 +641,8 @@ private fun NativePageBlock(
         }
         "row" -> {
             val id = block.optString("action")
-            val detail = block.optString("detail")
+            val expanded = block.optBoolean("expanded")
+            val detail = block.optString("detail").takeIf { expanded }.orEmpty()
             val checked = block.optBoolean("checked")
             NativePageRow(
                 title = block.optString("title"),
@@ -651,7 +652,10 @@ private fun NativePageBlock(
                 hazeState = hazeState,
                 checked = checked,
                 detail = detail,
-                footnote = block.optString("footnote"),
+                footnote = block.optString("footnote").takeIf { expanded }.orEmpty(),
+                detailAction = block.optString("detailAction").takeIf { expanded }.orEmpty(),
+                detailActionLabel = block.optString("detailActionLabel"),
+                onDetailAction = onAction,
                 onClick = if (id.isNotBlank()) ({ onAction(id) }) else null
             )
         }
@@ -781,6 +785,9 @@ private fun NativePageRow(
     checked: Boolean = false,
     detail: String = "",
     footnote: String = "",
+    detailAction: String = "",
+    detailActionLabel: String = "",
+    onDetailAction: (String) -> Unit = {},
     onClick: (() -> Unit)? = null
 ) {
     val rowShape = RoundedCornerShape(32.dp)
@@ -816,6 +823,17 @@ private fun NativePageRow(
                     Spacer(Modifier.height(10.dp))
                     Text(detail, color = palette.ink, fontSize = 12.sp, lineHeight = 21.6.sp)
                     if (footnote.isNotBlank()) Text(footnote, color = palette.soft, fontSize = 10.sp)
+                    if (detailAction.isNotBlank()) {
+                        NativePageActionButton(
+                            label = detailActionLabel,
+                            action = detailAction,
+                            palette = palette,
+                            hazeState = hazeState,
+                            onAction = onDetailAction,
+                            modifier = Modifier.padding(top = 10.dp),
+                            minHeight = 48.dp
+                        )
+                    }
                 }
             }
         }
