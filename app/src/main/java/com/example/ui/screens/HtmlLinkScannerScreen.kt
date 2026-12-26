@@ -187,10 +187,10 @@ fun HtmlLinkScannerScreen(
         )
     }
 
-    HtmlPageHost(
+    NativePageScaffold(
         payload = payload,
         isAmber = isAmber,
-        testTag = "html_link_scanner_webview",
+        testTag = "native_link_scanner_screen",
         contentDescription = if (isArabic) "فاحص الروابط" else "Link Inspector",
         onBack = onBack,
         onInput = { action, value ->

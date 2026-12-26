@@ -477,10 +477,10 @@ fun HtmlSettingsScreen(
         )
     }
 
-    HtmlPageHost(
+    NativePageScaffold(
         payload = payload,
         isAmber = isAmber,
-        testTag = "html_settings_webview",
+        testTag = "native_settings_screen",
         contentDescription = if (isArabic) "الإعدادات" else "Settings",
         onBack = onClose,
         clearDraftSignal = clearDraftSignal,

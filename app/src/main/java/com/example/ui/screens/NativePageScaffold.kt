@@ -106,7 +106,7 @@ fun NativePageScaffold(
     val palette = if (isAmber) AyriaPalette.Amber else AyriaPalette.Cobalt
     val isArabic = payload.optString("dir", "rtl") != "ltr"
     val mode = payload.optString("mode", "legacy")
-    val snackbar = remember { SnackbarHostState() }
+    var activeToast by remember { mutableStateOf<String?>(null) }
     val drafts = remember { mutableStateMapOf<String, String>() }
     var query by remember { mutableStateOf("") }
     var selectedCategory by remember(payload) {
@@ -116,6 +116,20 @@ fun NativePageScaffold(
     val scrollState = rememberScrollState()
     val pageTitle = payload.optString("title")
     val pageSubtitle = payload.optString("subtitle")
+    val searchableItems = payload.optJSONArray("items").toObjectList()
+    val searchableCategories = payload.optJSONArray("categories").toStringList()
+    val searchableFilteredCount = searchableItems.count { item ->
+        val categoryOk = selectedCategory.isBlank() ||
+            selectedCategory == searchableCategories.firstOrNull().orEmpty() ||
+            item.optString("category") == selectedCategory
+        val q = query.trim()
+        val queryOk = q.isBlank() || item.optString("searchText").contains(q, true) ||
+            item.optString("title").contains(q, true) || item.optString("subtitle").contains(q, true)
+        categoryOk && queryOk
+    }
+    val headerSubtitle = if (mode == "searchable_list") {
+        payload.optString("countTemplate").replace("{n}", searchableFilteredCount.toString())
+    } else pageSubtitle
     val backLabel = payload.optString("backLabel", if (isArabic) "رجوع" else "Back")
     val blocks = payload.optJSONArray("blocks") ?: JSONArray()
     val composer = payload.optJSONObject("composer")
@@ -124,7 +138,11 @@ fun NativePageScaffold(
         if (clearDraftSignal > 0) drafts.clear()
     }
     LaunchedEffect(toastSignal, toastMessage) {
-        if (toastSignal > 0 && !toastMessage.isNullOrBlank()) snackbar.showSnackbar(toastMessage)
+        if (toastSignal > 0 && !toastMessage.isNullOrBlank()) {
+            activeToast = toastMessage
+            kotlinx.coroutines.delay(2_000L)
+            if (activeToast == toastMessage) activeToast = null
+        }
     }
     LaunchedEffect(payload.optBoolean("scrollToBottom"), blocks.length()) {
         if (payload.optBoolean("scrollToBottom")) scrollState.scrollTo(scrollState.maxValue)
@@ -159,7 +177,7 @@ fun NativePageScaffold(
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    text = pageSubtitle,
+                                    text = headerSubtitle,
                                     color = palette.soft,
                                     fontFamily = LocalAyriaFonts.current.alexandria,
                                     fontSize = 12.sp,
@@ -253,13 +271,25 @@ fun NativePageScaffold(
                         }
                     }
 
-                    SnackbarHost(
-                        hostState = snackbar,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .windowInsetsPadding(WindowInsets.navigationBars)
-                            .padding(horizontal = 18.dp, vertical = 12.dp)
-                    )
+                    activeToast?.let { message ->
+                        GlassSurface(
+                            hazeState = hazeState,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .windowInsetsPadding(WindowInsets.safeDrawing)
+                                .padding(top = 30.dp, start = 18.dp, end = 18.dp),
+                            palette = palette,
+                            shape = CircleShape
+                        ) {
+                            Text(
+                                message,
+                                color = palette.ink,
+                                fontFamily = LocalAyriaFonts.current.alexandria,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -343,12 +373,7 @@ private fun SearchableListContent(
             shape = RoundedCornerShape(32.dp),
             elevation = 12.dp
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Filled.Search, contentDescription = null, tint = palette.soft, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(10.dp))
+            Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)) {
                 BasicTextField(
                     value = query,
                     onValueChange = onQueryChange,
@@ -388,6 +413,7 @@ private fun SearchableListContent(
                 GlassSurface(
                     hazeState = hazeState,
                     modifier = Modifier.height(48.dp).defaultMinSize(minWidth = 48.dp)
+                        .then(if (active) Modifier.border(1.5.dp, palette.accentB, RoundedCornerShape(30.dp)) else Modifier)
                         .clickable(role = Role.Button, onClick = { onCategoryChange(category) }),
                     palette = palette,
                     shape = RoundedCornerShape(30.dp)
@@ -399,13 +425,6 @@ private fun SearchableListContent(
             }
         }
 
-        Text(
-            payload.optString("countTemplate").replace("{n}", filtered.size.toString()),
-            color = palette.soft,
-            fontFamily = LocalAyriaFonts.current.alexandria,
-            fontSize = 11.sp,
-            modifier = Modifier.padding(bottom = 8.dp)
-        )
         if (filtered.isEmpty()) {
             Text(
                 payload.optString("emptyTemplate").replace("{q}", query),
@@ -648,12 +667,24 @@ private fun NativePageBlock(
                     if (block.has("label")) {
                         Text(block.optString("label"), color = palette.soft, fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(bottom = 6.dp))
                     }
+                    val isMultiline = block.optBoolean("multiline")
+                    val keyboardType = when (block.optString("inputType")) {
+                        "password" -> androidx.compose.ui.text.input.KeyboardType.Password
+                        "url" -> androidx.compose.ui.text.input.KeyboardType.Uri
+                        else -> androidx.compose.ui.text.input.KeyboardType.Text
+                    }
                     BasicTextField(
                         value = value,
                         onValueChange = { drafts[id] = it.take(block.optInt("maxLength", Int.MAX_VALUE)) },
                         textStyle = TextStyle(color = palette.ink, fontFamily = LocalAyriaFonts.current.alexandria, fontSize = 13.sp, lineHeight = 20.8.sp),
                         enabled = !block.optBoolean("disabled"),
-                        singleLine = !block.optBoolean("multiline"),
+                        singleLine = !isMultiline,
+                        minLines = if (isMultiline) block.optInt("rows", 4).coerceAtLeast(2) else 1,
+                        maxLines = if (isMultiline) 8 else 1,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = keyboardType),
+                        visualTransformation = if (block.optString("inputType") == "password") {
+                            androidx.compose.ui.text.input.PasswordVisualTransformation()
+                        } else androidx.compose.ui.text.input.VisualTransformation.None,
                         modifier = Modifier.fillMaxWidth().testTag("native_page_field_$id"),
                         decorationBox = { inner ->
                             Box {
@@ -751,16 +782,19 @@ private fun NativePageRow(
     footnote: String = "",
     onClick: (() -> Unit)? = null
 ) {
+    val rowShape = RoundedCornerShape(32.dp)
     val rowModifier = modifier.fillMaxWidth().padding(bottom = 12.dp)
+        .graphicsLayer { alpha = if (checked) 0.72f else 1f }
+        .then(if (checked) Modifier.border(1.dp, palette.accentB.copy(alpha = 0.72f), rowShape) else Modifier)
         .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = { onClick() }) else Modifier)
     GlassSurface(
         hazeState = hazeState,
         modifier = rowModifier,
         palette = palette,
-        shape = RoundedCornerShape(32.dp)
+        shape = rowShape
     ) {
         Row(
-            Modifier.fillMaxWidth().background(if (checked) palette.accentB.copy(alpha = .08f) else Color.Transparent).padding(12.dp),
+            Modifier.fillMaxWidth().background(Color.Transparent).padding(12.dp),
             verticalAlignment = Alignment.Top
         ) {
             NativeWellIcon(icon, palette)
@@ -777,9 +811,9 @@ private fun NativePageRow(
                 Text(subtitle, color = palette.soft, fontFamily = LocalAyriaFonts.current.alexandria, fontWeight = FontWeight.Light, fontSize = 11.sp, lineHeight = 17.6.sp)
                 if (detail.isNotBlank()) {
                     Spacer(Modifier.height(10.dp))
-                    Box(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                        Text(detail, color = palette.ink, fontSize = 12.sp, lineHeight = 21.6.sp)
-                    }
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.14f)))
+                    Spacer(Modifier.height(10.dp))
+                    Text(detail, color = palette.ink, fontSize = 12.sp, lineHeight = 21.6.sp)
                     if (footnote.isNotBlank()) Text(footnote, color = palette.soft, fontSize = 10.sp)
                 }
             }
@@ -804,6 +838,7 @@ private fun NativePageActionButton(
         modifier = modifier
             .height(minHeight)
             .defaultMinSize(minWidth = 48.dp)
+            .then(if (active) Modifier.border(1.5.dp, palette.accentB, RoundedCornerShape(30.dp)) else Modifier)
             .graphicsLayer { alpha = if (disabled) 0.42f else 1f }
             .then(if (disabled) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = label, onClick = { onAction(action) })),
         palette = palette,

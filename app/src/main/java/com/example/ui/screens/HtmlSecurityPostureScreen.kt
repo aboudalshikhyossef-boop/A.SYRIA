@@ -239,10 +239,10 @@ fun HtmlSecurityPostureScreen(
         )
     }
 
-    HtmlPageHost(
+    NativePageScaffold(
         payload = payload,
         isAmber = isAmber,
-        testTag = "html_security_posture_webview",
+        testTag = "native_security_posture_screen",
         contentDescription = if (isArabic) "فحص الأمان المحلي" else "Local Security Posture",
         onBack = onBack,
         toastMessage = toastMsg,
