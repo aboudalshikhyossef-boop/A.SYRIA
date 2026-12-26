@@ -213,10 +213,17 @@ fun HtmlPageHost(
                     super.onPageFinished(view, url)
                     ViewCompat.requestApplyInsets(view)
                     applyInsetsToPage(view)
+                    val initialPagePayload = latestPayload.toString()
+                    android.util.Log.d(
+                        "A.SYRIA.Page",
+                        "__setPage source=onPageFinished title=${latestPayload.optString("title")} " +
+                            "mode=${latestPayload.optString("mode")} length=${initialPagePayload.length} " +
+                            "hash=${initialPagePayload.hashCode()}"
+                    )
                     val initScript = buildString {
                         append(HtmlThemePrefs.applyThemeJs(latestAmber))
                         append("window.__setPage && window.__setPage(")
-                        append(latestPayload)
+                        append(initialPagePayload)
                         append(");")
                     }
                     view.evaluateJavascript(initScript) {
@@ -241,12 +248,17 @@ fun HtmlPageHost(
 
     LaunchedEffect(pageLoaded, payload) {
         if (pageLoaded) {
-            val fn = if (useBlocksIncrementalUpdate && payload.optString("mode") == "blocks") {
-                "window.__setPage && window.__setPage($payload);"
-            } else {
-                "window.__setPage && window.__setPage($payload);"
-            }
-            webView.evaluateJavascript(fn, null)
+            val payloadJson = payload.toString()
+            android.util.Log.d(
+                "A.SYRIA.Page",
+                "__setPage source=payload-effect title=${payload.optString("title")} " +
+                    "mode=${payload.optString("mode")} length=${payloadJson.length} " +
+                    "hash=${payloadJson.hashCode()}"
+            )
+            webView.evaluateJavascript(
+                "window.__setPage && window.__setPage($payloadJson);",
+                null
+            )
         }
     }
 
