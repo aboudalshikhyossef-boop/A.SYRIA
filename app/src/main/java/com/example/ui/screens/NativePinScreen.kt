@@ -6,7 +6,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.KeyframesSpec
 import androidx.compose.animation.core.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.keyframes
@@ -23,9 +22,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -59,7 +58,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -78,14 +76,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.layout.safeDrawing
 import com.example.ui.design.GlassSurface
 import com.example.ui.design.system.AyriaDesignSystem
 import com.example.ui.design.system.AyriaDurationTokens
 import com.example.ui.design.system.AyriaLiquidBackground
 import com.example.ui.design.system.AyriaPalette
-import com.example.ui.design.system.AyriaRadiusTokens
-import com.example.ui.design.system.AyriaSpacingTokens
 import com.example.ui.design.system.LocalAyriaFonts
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -736,7 +731,7 @@ private fun PinKeyButton(
         label = "pin_key_press_scale"
     )
     val pressedColor by animateColorAsState(
-        targetValue = if (pressed && enabled) palette.accentA.copy(alpha = 0.92f) else Color.Transparent,
+        targetValue = if (pressed && enabled) palette.accentA else Color.Transparent,
         animationSpec = tween(durationMillis = 90),
         label = "pin_key_press_color"
     )
@@ -753,11 +748,14 @@ private fun PinKeyButton(
                     val down = awaitFirstDown(requireUnconsumed = false)
                     if (!enabled) return@awaitEachGesture
                     pressed = true
-                    // View.performHapticFeedback honors the user's system haptic setting.
-                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                    val up = waitForUpOrCancellation()
-                    pressed = false
-                    if (up != null) onClick()
+                    try {
+                        // View.performHapticFeedback honors the user's system haptic setting.
+                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        val up = waitForUpOrCancellation()
+                        if (up != null) onClick()
+                    } finally {
+                        pressed = false
+                    }
                 }
             }
             .semantics(mergeDescendants = true) {
@@ -832,12 +830,25 @@ private fun PinUnlockFlood(
                 .height(height)
                 .offset(y = with(density) { (maxHeight.toPx() * progress).toDp() })
                 .clip(
-                    RoundedCornerShape(
-                        topStart = 72.dp,
-                        topEnd = 88.dp,
-                        bottomStart = 0.dp,
-                        bottomEnd = 0.dp
-                    )
+                    androidx.compose.ui.graphics.GenericShape { size, _ ->
+                        val leftVertical = with(density) { 80.dp.toPx() }
+                        val rightVertical = with(density) { 55.dp.toPx() }
+                        moveTo(0f, leftVertical)
+                        cubicTo(
+                            0f, leftVertical * 0.45f,
+                            size.width * 0.16f, 0f,
+                            size.width * 0.45f, 0f
+                        )
+                        lineTo(size.width * 0.45f, 0f)
+                        cubicTo(
+                            size.width * 0.76f, 0f,
+                            size.width, rightVertical * 0.42f,
+                            size.width, rightVertical
+                        )
+                        lineTo(size.width, size.height)
+                        lineTo(0f, size.height)
+                        close()
+                    }
                 )
                 .background(
                     Brush.verticalGradient(
