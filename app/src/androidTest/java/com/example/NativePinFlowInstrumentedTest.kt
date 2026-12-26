@@ -17,6 +17,7 @@ import com.example.ui.screens.NativePinEntryScreen
 import com.example.ui.screens.NativePinLockScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,6 +28,11 @@ import java.util.concurrent.atomic.AtomicReference
 class NativePinFlowInstrumentedTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+
+    @Before
+    fun freezeInfiniteBackgroundClock() {
+        composeRule.mainClock.autoAdvance = false
+    }
 
     @Test
     fun correctPinStartsUnlockFloodOnlyAfterVerification() {
@@ -56,7 +62,10 @@ class NativePinFlowInstrumentedTest {
 
         assertEquals("123456", receivedPin.get())
         assertTrue(floodStarted)
-        composeRule.waitUntil(timeoutMillis = 5_000) { completed }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(1_200L)
+        composeRule.waitForIdle()
+        assertTrue(completed)
     }
 
     @Test
@@ -276,8 +285,11 @@ class NativePinFlowInstrumentedTest {
         enterDigits("123456")
         composeRule.waitForIdle()
 
+        composeRule.mainClock.advanceTimeByFrame()
         assertEquals(1, saveCount.get())
         assertTrue(floodStarted)
+        composeRule.mainClock.advanceTimeBy(1_200L)
+        composeRule.waitForIdle()
         assertTrue(completed)
     }
 
@@ -318,5 +330,9 @@ class NativePinFlowInstrumentedTest {
         value.forEach { digit ->
             composeRule.onNodeWithTag("native_pin_key_$digit").performClick()
         }
+        // Advance the frame that releases the sixth-digit verification callback,
+        // and a second frame that commits resulting status/mode changes.
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
     }
 }
