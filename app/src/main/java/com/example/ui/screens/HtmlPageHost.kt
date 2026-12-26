@@ -91,6 +91,7 @@ fun HtmlPageHost(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var pageLoaded by remember { mutableStateOf(false) }
+    val lastDispatchedPayload = remember { mutableStateOf<String?>(null) }
 
     val latestPayload by rememberUpdatedState(payload)
     val latestAmber by rememberUpdatedState(isAmber)
@@ -214,12 +215,7 @@ fun HtmlPageHost(
                     ViewCompat.requestApplyInsets(view)
                     applyInsetsToPage(view)
                     val initialPagePayload = latestPayload.toString()
-                    android.util.Log.d(
-                        "A.SYRIA.Page",
-                        "__setPage source=onPageFinished title=${latestPayload.optString("title")} " +
-                            "mode=${latestPayload.optString("mode")} length=${initialPagePayload.length} " +
-                            "hash=${initialPagePayload.hashCode()}"
-                    )
+                    lastDispatchedPayload.value = initialPagePayload
                     val initScript = buildString {
                         append(HtmlThemePrefs.applyThemeJs(latestAmber))
                         append("window.__setPage && window.__setPage(")
@@ -246,15 +242,10 @@ fun HtmlPageHost(
         }
     }
 
-    LaunchedEffect(pageLoaded, payload) {
-        if (pageLoaded) {
-            val payloadJson = payload.toString()
-            android.util.Log.d(
-                "A.SYRIA.Page",
-                "__setPage source=payload-effect title=${payload.optString("title")} " +
-                    "mode=${payload.optString("mode")} length=${payloadJson.length} " +
-                    "hash=${payloadJson.hashCode()}"
-            )
+    val payloadJson = payload.toString()
+    LaunchedEffect(pageLoaded, payloadJson) {
+        if (pageLoaded && lastDispatchedPayload.value != payloadJson) {
+            lastDispatchedPayload.value = payloadJson
             webView.evaluateJavascript(
                 "window.__setPage && window.__setPage($payloadJson);",
                 null
