@@ -52,7 +52,7 @@ import com.example.ui.screens.HtmlGlossaryScreen
 import com.example.ui.screens.HtmlHomeScreen
 import com.example.ui.screens.HtmlLibraryScreen
 import com.example.ui.screens.HtmlLinkScannerScreen
-import com.example.ui.screens.HtmlPinLockScreen
+import com.example.ui.screens.NativePinLockScreen
 import com.example.ui.screens.HtmlPreviewScreen
 import com.example.ui.screens.HtmlResourcesScreen
 import com.example.ui.screens.HtmlSecureVaultScreen
@@ -725,7 +725,7 @@ class MainActivity : FragmentActivity() {
 
 
                         if (isPinOverlayVisible) {
-                            HtmlPinLockScreen(
+                            NativePinLockScreen(
                                 isArabic = isAr,
                                 failedAttempts = appPinFailedAttempts,
                                 lockoutUntilMillis = appPinLockoutUntil,
