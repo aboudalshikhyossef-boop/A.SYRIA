@@ -54,8 +54,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -860,6 +862,25 @@ private fun PinUnlockFlood(
                         )
                     )
                 )
+                .drawWithCache {
+                    val highlightHeight = 6.dp.toPx()
+                    val topHighlight = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0xEE / 255f),
+                            Color.White.copy(alpha = 0.24f),
+                            Color.Transparent
+                        ),
+                        startY = 0f,
+                        endY = highlightHeight
+                    )
+                    onDrawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush = topHighlight,
+                            size = Size(size.width, highlightHeight)
+                        )
+                    }
+                }
         )
     }
 }
