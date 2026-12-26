@@ -115,6 +115,7 @@ dependencies {
   implementation(libs.androidx.browser)
   implementation(libs.androidx.biometric)
   implementation(libs.androidx.webkit)
+  implementation(libs.haze)
   testImplementation(libs.androidx.core)
   testImplementation(libs.androidx.junit)
   testImplementation(libs.junit)
