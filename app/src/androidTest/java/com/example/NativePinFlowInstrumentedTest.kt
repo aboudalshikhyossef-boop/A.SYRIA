@@ -121,6 +121,10 @@ class NativePinFlowInstrumentedTest {
             )
         }
 
+        // The test rule freezes Compose time in @Before. Render the first frame
+        // before asserting the lockout status so the initial semantics tree is committed.
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("native_pin_status").assertTextContains("Paused · retry in ")
         composeRule.onNodeWithTag("native_pin_key_1").assertIsNotEnabled()
         composeRule.onNodeWithTag("native_pin_key_del").assertIsNotEnabled()
@@ -149,6 +153,10 @@ class NativePinFlowInstrumentedTest {
             )
         }
 
+        // The test rule freezes Compose time in @Before. Render the first frame
+        // before asserting the lockout status so the initial semantics tree is committed.
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("native_pin_status").assertTextContains("Paused · retry in ")
         composeRule.onNodeWithTag("native_pin_key_1").assertIsNotEnabled()
         composeRule.onNodeWithTag("native_pin_key_del").assertIsNotEnabled()
