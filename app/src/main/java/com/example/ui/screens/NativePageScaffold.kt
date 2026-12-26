@@ -641,7 +641,7 @@ private fun NativePageBlock(
         }
         "row" -> {
             val id = block.optString("action")
-            val expanded = block.optBoolean("expanded")
+            val expanded = if (block.has("expanded")) block.optBoolean("expanded") else true
             val detail = block.optString("detail").takeIf { expanded }.orEmpty()
             val checked = block.optBoolean("checked")
             NativePageRow(
