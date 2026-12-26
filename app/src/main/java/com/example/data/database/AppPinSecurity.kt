@@ -1,6 +1,10 @@
 package com.example.data.database
 
 import android.util.Base64
+import android.os.SystemClock
+import android.util.Log
+import com.asyria.v4.BuildConfig
+import java.util.Locale
 import java.security.MessageDigest
 import java.security.SecureRandom
 import javax.crypto.SecretKeyFactory
@@ -42,7 +46,16 @@ object AppPinSecurity {
         var candidate = ByteArray(0)
         var expected = ByteArray(0)
         return try {
-            val parts = SovereigntyCipher.decryptAppPinRecord(encryptedRecord).split(":")
+            val decryptStarted = SystemClock.elapsedRealtimeNanos()
+            val decryptedRecord = try {
+                SovereigntyCipher.decryptAppPinRecord(encryptedRecord)
+            } finally {
+                if (BuildConfig.DEBUG) {
+                    val elapsedMs = (SystemClock.elapsedRealtimeNanos() - decryptStarted) / 1_000_000.0
+                    Log.i("ASYRIA_PIN_TIMING", "record_decryption_ms=${String.format(Locale.US, "%.3f", elapsedMs)}")
+                }
+            }
+            val parts = decryptedRecord.split(":")
             require(parts.size == 4 && parts[0] == VERSION) { "Invalid app PIN record." }
             val iterations = parts[1].toInt()
             require(iterations in 100_000..500_000) { "Invalid PIN KDF parameters." }
@@ -67,9 +80,17 @@ object AppPinSecurity {
     private fun derive(pin: String, salt: ByteArray, iterations: Int): ByteArray {
         val password = pin.toCharArray()
         val spec = PBEKeySpec(password, salt, iterations, KEY_BITS)
+        val deriveStarted = SystemClock.elapsedRealtimeNanos()
         return try {
             SecretKeyFactory.getInstance(KDF).generateSecret(spec).encoded
         } finally {
+            if (BuildConfig.DEBUG) {
+                val elapsedMs = (SystemClock.elapsedRealtimeNanos() - deriveStarted) / 1_000_000.0
+                Log.i(
+                    "ASYRIA_PIN_TIMING",
+                    "pbkdf2_derive_ms=${String.format(Locale.US, "%.3f", elapsedMs)} iterations=$iterations"
+                )
+            }
             spec.clearPassword()
             password.fill('\u0000')
         }
