@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +28,9 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -74,6 +78,16 @@ fun GlassSurface(
         )
     }
 
+    val saturationEffect = remember {
+        RenderEffect.createColorFilterEffect(
+            ColorFilter.colorMatrix(
+                ColorMatrix().apply {
+                    setToSaturation(AyriaGlassTokens.saturationTarget)
+                }
+            )
+        )
+    }
+
     Box(
         modifier = modifier
             .shadow(
@@ -84,75 +98,97 @@ fun GlassSurface(
                 spotColor = Color.Black.copy(alpha = AyriaGlassTokens.dropShadowAlpha)
             )
             .clip(shape)
-            // Haze samples the actual background graphics layer; Modifier.blur is not used.
-            .hazeEffect(state = hazeState, style = hazeStyle)
-            .background(
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = AyriaGlassTokens.gradientTopAlpha),
-                        Color.White.copy(alpha = AyriaGlassTokens.gradientMiddleAlpha),
-                        Color.White.copy(alpha = AyriaGlassTokens.gradientBottomAlpha)
-                    ),
-                    start = androidx.compose.ui.geometry.Offset(Float.POSITIVE_INFINITY, 0f),
-                    end = androidx.compose.ui.geometry.Offset(0f, Float.POSITIVE_INFINITY)
-                )
-            )
-            .drawWithCache {
-                val onePx = 1.dp.toPx()
-                val topHighlight = Brush.linearGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = AyriaGlassTokens.topHighlightAlpha),
-                        Color.White.copy(alpha = 0.035f),
-                        Color.Transparent
-                    ),
-                    start = androidx.compose.ui.geometry.Offset(0f, 0f),
-                    end = androidx.compose.ui.geometry.Offset(size.width * 0.72f, size.height * 0.62f)
-                )
-                val lowerHighlight = Brush.linearGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        Color.White.copy(alpha = AyriaGlassTokens.bottomHighlightAlpha)
-                    ),
-                    start = androidx.compose.ui.geometry.Offset(size.width, size.height * 0.40f),
-                    end = androidx.compose.ui.geometry.Offset(0f, size.height)
-                )
-                val bottomGlow = Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0f to Color.Transparent,
-                        0.55f to Color.Transparent,
-                        1f to palette.accentB.copy(alpha = AyriaGlassTokens.innerGlowAlpha)
-                    ),
-                    startY = size.height * 0.48f,
-                    endY = size.height
-                )
-                onDrawWithContent {
-                    drawContent()
-                    // Two inset highlights and the CSS inner bottom glow.
-                    drawRoundRect(
-                        brush = topHighlight,
-                        topLeft = androidx.compose.ui.geometry.Offset(onePx, onePx),
-                        size = androidx.compose.ui.geometry.Size(
-                            (size.width - onePx * 2).coerceAtLeast(0f),
-                            (size.height - onePx * 2).coerceAtLeast(0f)
-                        ),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(24.dp.toPx()),
-                        style = Stroke(width = onePx)
-                    )
-                    drawRoundRect(
-                        brush = lowerHighlight,
-                        topLeft = androidx.compose.ui.geometry.Offset(onePx, onePx),
-                        size = androidx.compose.ui.geometry.Size(
-                            (size.width - onePx * 2).coerceAtLeast(0f),
-                            (size.height - onePx * 2).coerceAtLeast(0f)
-                        ),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(24.dp.toPx()),
-                        style = Stroke(width = onePx)
-                    )
-                    drawRect(brush = bottomGlow)
-                }
-            }
     ) {
+        // Blur one shared background source. Saturation is applied to this blurred
+        // layer only, not to sharp text or controls drawn above it.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .hazeEffect(state = hazeState, style = hazeStyle)
+                .graphicsLayer {
+                    renderEffect = saturationEffect
+                }
+        )
+
+        // CSS linear-gradient(165deg, #ffffff24, #ffffff08 45%, #ffffff14).
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .drawWithCache {
+                    val glassFill = Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = AyriaGlassTokens.gradientTopAlpha),
+                            Color.White.copy(alpha = AyriaGlassTokens.gradientMiddleAlpha),
+                            Color.White.copy(alpha = AyriaGlassTokens.gradientBottomAlpha)
+                        ),
+                        start = androidx.compose.ui.geometry.Offset(size.width * 0.94f, size.height * 0.02f),
+                        end = androidx.compose.ui.geometry.Offset(size.width * 0.06f, size.height * 0.98f)
+                    )
+                    onDrawBehind {
+                        drawRect(brush = glassFill)
+                    }
+                }
+        )
+
         content()
+
+        // CSS inset highlights and inner bottom glow, drawn once above content.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .drawWithCache {
+                    val onePx = 1.dp.toPx()
+                    val surfaceSize = androidx.compose.ui.geometry.Size(
+                        (size.width - onePx * 2).coerceAtLeast(0f),
+                        (size.height - onePx * 2).coerceAtLeast(0f)
+                    )
+                    val surfaceTopLeft = androidx.compose.ui.geometry.Offset(onePx, onePx)
+                    val corner = androidx.compose.ui.geometry.CornerRadius(24.dp.toPx())
+                    val topHighlight = Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = AyriaGlassTokens.topHighlightAlpha),
+                            Color.White.copy(alpha = 0.035f),
+                            Color.Transparent
+                        ),
+                        start = androidx.compose.ui.geometry.Offset(0f, 0f),
+                        end = androidx.compose.ui.geometry.Offset(size.width * 0.72f, size.height * 0.62f)
+                    )
+                    val lowerHighlight = Brush.linearGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = AyriaGlassTokens.bottomHighlightAlpha)
+                        ),
+                        start = androidx.compose.ui.geometry.Offset(size.width, size.height * 0.40f),
+                        end = androidx.compose.ui.geometry.Offset(0f, size.height)
+                    )
+                    val bottomGlow = Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0f to Color.Transparent,
+                            0.55f to Color.Transparent,
+                            1f to palette.accentB.copy(alpha = AyriaGlassTokens.innerGlowAlpha)
+                        ),
+                        startY = size.height * 0.48f,
+                        endY = size.height
+                    )
+                    onDrawBehind {
+                        drawRoundRect(
+                            brush = topHighlight,
+                            topLeft = surfaceTopLeft,
+                            size = surfaceSize,
+                            cornerRadius = corner,
+                            style = Stroke(width = onePx)
+                        )
+                        drawRoundRect(
+                            brush = lowerHighlight,
+                            topLeft = surfaceTopLeft,
+                            size = surfaceSize,
+                            cornerRadius = corner,
+                            style = Stroke(width = onePx)
+                        )
+                        drawRect(brush = bottomGlow)
+                    }
+                }
+        )
     }
 }
 
