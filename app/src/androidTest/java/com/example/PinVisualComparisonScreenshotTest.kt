@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.runtime.mutableStateOf
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.ui.screens.HtmlPinLockScreen
@@ -41,6 +42,35 @@ class PinVisualComparisonScreenshotTest {
     @Test
     fun capturesHtmlVsComposeForBothThemesAndLanguages() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val showHtml = mutableStateOf(true)
+        val arabicMode = mutableStateOf(true)
+        composeRule.setContent {
+            if (showHtml.value) {
+                HtmlPinLockScreen(
+                    isArabic = arabicMode.value,
+                    failedAttempts = 0,
+                    lockoutUntilMillis = 0L,
+                    recoveryMode = false,
+                    onVerify = { _, result -> result(false) },
+                    onForgotPin = {},
+                    onResetPin = { _, result -> result(false) },
+                    onUnlockAnimationStarted = {},
+                    onUnlockAnimationComplete = {}
+                )
+            } else {
+                NativePinLockScreen(
+                    isArabic = arabicMode.value,
+                    failedAttempts = 0,
+                    lockoutUntilMillis = 0L,
+                    recoveryMode = false,
+                    onVerify = { _, result -> result(false) },
+                    onForgotPin = {},
+                    onResetPin = { _, result -> result(false) },
+                    onUnlockAnimationStarted = {},
+                    onUnlockAnimationComplete = {}
+                )
+            }
+        }
         val outputDir = File(context.getExternalFilesDir(null), "pin-comparison")
         outputDir.deleteRecursively()
         assertTrue("Could not create screenshot output directory", outputDir.mkdirs() || outputDir.isDirectory)
@@ -50,9 +80,16 @@ class PinVisualComparisonScreenshotTest {
             listOf(false, true).forEach { amber ->
                 listOf(true, false).forEach { arabic ->
                     HtmlThemePrefs.setAmber(context, amber)
+                    composeRule.runOnUiThread {
+                        arabicMode.value = arabic
+                        showHtml.value = true
+                    }
+                    composeRule.waitForIdle()
 
                     val html = captureHtmlPin(arabic)
-                    val native = captureNativePin(arabic)
+                    composeRule.runOnUiThread { showHtml.value = false }
+                    composeRule.waitForIdle()
+                    val native = captureNativePin()
                     val pair = combineSideBySide(html, native)
 
                     val themeName = if (amber) "amber" else "cobalt"
@@ -73,20 +110,6 @@ class PinVisualComparisonScreenshotTest {
     }
 
     private fun captureHtmlPin(isArabic: Boolean): Bitmap {
-        composeRule.setContent {
-            HtmlPinLockScreen(
-                isArabic = isArabic,
-                failedAttempts = 0,
-                lockoutUntilMillis = 0L,
-                recoveryMode = false,
-                onVerify = { _, result -> result(false) },
-                onForgotPin = {},
-                onResetPin = { _, result -> result(false) },
-                onUnlockAnimationStarted = {},
-                onUnlockAnimationComplete = {}
-            )
-        }
-        composeRule.waitForIdle()
         composeRule.onNodeWithTag("html_pin_lock_webview").assertExists()
 
         val viewRef = AtomicReference<WebView?>()
@@ -115,20 +138,7 @@ class PinVisualComparisonScreenshotTest {
         return checkNotNull(bitmapRef.get())
     }
 
-    private fun captureNativePin(isArabic: Boolean): Bitmap {
-        composeRule.setContent {
-            NativePinLockScreen(
-                isArabic = isArabic,
-                failedAttempts = 0,
-                lockoutUntilMillis = 0L,
-                recoveryMode = false,
-                onVerify = { _, result -> result(false) },
-                onForgotPin = {},
-                onResetPin = { _, result -> result(false) },
-                onUnlockAnimationStarted = {},
-                onUnlockAnimationComplete = {}
-            )
-        }
+    private fun captureNativePin(): Bitmap {
         composeRule.waitForIdle()
         return composeRule
             .onNodeWithTag("native_pin_lock_screen")
