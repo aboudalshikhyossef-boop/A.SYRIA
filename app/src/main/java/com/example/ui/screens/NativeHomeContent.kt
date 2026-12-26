@@ -196,10 +196,9 @@ fun NativeHomeContent(
                                     )
                                     Spacer(Modifier.height(16.dp))
                                 }
-                                rows.forEachIndexed { index, row ->
+                                rows.optObjects().forEach { row ->
                                     HomeActionRow(
                                         item = row,
-                                        index = index,
                                         palette = palette,
                                         hazeState = hazeState,
                                         onAction = { action ->
@@ -504,7 +503,6 @@ private fun HomeNiches(
 @Composable
 private fun HomeActionRow(
     item: JSONObject,
-    index: Int,
     palette: AyriaPalette,
     hazeState: HazeState,
     onAction: (String) -> Unit
