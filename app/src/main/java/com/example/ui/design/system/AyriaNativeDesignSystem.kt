@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -37,6 +38,14 @@ data class AyriaPalette(
     val titlePrimary: Color,
     val titleSecondary: Color
 ) {
+    // Direct CSS variable aliases make audits against :root and .amber literal.
+    val bg: Color get() = background
+    val a: Color get() = accentA
+    val b: Color get() = accentB
+    val c: Color get() = accentC
+    val t1: Color get() = titlePrimary
+    val t2: Color get() = titleSecondary
+
     companion object {
         val Cobalt = AyriaPalette(
             name = "Cobalt",
@@ -195,7 +204,14 @@ object AyriaRadiusTokens {
     val scan = 30.dp
     val field = 28.dp
     val well = 22.dp
-    val iconDrop = CircleShape
+    val iconDrop: Shape = GenericShape { size, _ ->
+        moveTo(size.width * 0.50f, 0f)
+        cubicTo(size.width * 0.80f, 0f, size.width, size.height * 0.19f, size.width, size.height * 0.48f)
+        cubicTo(size.width, size.height * 0.78f, size.width * 0.73f, size.height, size.width * 0.50f, size.height)
+        cubicTo(size.width * 0.25f, size.height, 0f, size.height * 0.76f, 0f, size.height * 0.48f)
+        cubicTo(0f, size.height * 0.21f, size.width * 0.16f, 0f, size.width * 0.50f, 0f)
+        close()
+    }
     val pill = CircleShape
     val arch: Shape = RoundedCornerShape(
         topStart = 999.dp,
