@@ -35,6 +35,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.example.data.device.resolveDeviceServiceDemand
 import com.example.adaptive.LocalAdaptiveConfig
 import com.example.adaptive.ProvideWindowAdaptiveLayout
 import com.example.prayer.PrayerAlarmScheduler
@@ -448,6 +449,48 @@ class MainActivity : FragmentActivity() {
 
                     val currentBackStackEntry by navController.currentBackStackEntryAsState()
                     val currentRoute = currentBackStackEntry?.destination?.route
+                    var activeTab by rememberSaveable { mutableStateOf("home") }
+                    val isVaultViewOpen by vm.isVaultViewOpen.collectAsState()
+                    val serviceDemand = resolveDeviceServiceDemand(
+                        route = currentRoute,
+                        dashboardTab = activeTab,
+                        isVaultViewOpen = isVaultViewOpen,
+                        isPinOverlayVisible = isPinOverlayVisible,
+                        appPinEnabled = appPinEnabled,
+                        appPinUnlocked = appPinUnlocked
+                    )
+                    var isActivityResumed by remember {
+                        mutableStateOf(this@MainActivity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+                    }
+
+                    DisposableEffect(vm) {
+                        val observer = LifecycleEventObserver { _, event ->
+                            when (event) {
+                                Lifecycle.Event.ON_RESUME -> isActivityResumed = true
+                                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> isActivityResumed = false
+                                else -> Unit
+                            }
+                        }
+                        lifecycle.addObserver(observer)
+                        onDispose {
+                            lifecycle.removeObserver(observer)
+                            vm.stopSensors()
+                            vm.stopTelemetry()
+                        }
+                    }
+
+                    LaunchedEffect(isActivityResumed, serviceDemand) {
+                        if (isActivityResumed && serviceDemand.telemetry) {
+                            vm.startTelemetry()
+                        } else {
+                            vm.stopTelemetry()
+                        }
+                        if (isActivityResumed && serviceDemand.sensors) {
+                            vm.startSensors()
+                        } else {
+                            vm.stopSensors()
+                        }
+                    }
                     LaunchedEffect(currentRoute, isPinOverlayVisible) {
                         val isHtmlStartup = isPinOverlayVisible ||
                             currentRoute == null ||
@@ -509,7 +552,6 @@ class MainActivity : FragmentActivity() {
                             }
                             composable("dashboard") {
                                 val isArLocal by vm.isArabic.collectAsState()
-                                var activeTab by rememberSaveable { mutableStateOf("home") }
                                 val currentEntry by navController.currentBackStackEntryAsState()
                                 val isDashboardRoute = currentEntry?.destination?.route == "dashboard"
                                 BackHandler(enabled = isDashboardRoute && activeTab != "home") {
@@ -517,54 +559,15 @@ class MainActivity : FragmentActivity() {
                                     vm.setSettingsOpen(false)
                                 }
 
-                                DisposableEffect(vm, appPinEnabled, appPinUnlocked) {
-                                    fun startDashboardServices() {
-                                        if (appPinEnabled && !appPinUnlocked) return
-                                        runCatching {
-                                            vm.startTelemetry()
-                                            vm.startSensors()
-                                        }.onFailure { error ->
-                                            android.util.Log.e("A.SYRIA.Startup", "Dashboard telemetry could not start", error)
-                                        }
-                                    }
-
-                                    val observer = LifecycleEventObserver { _, event ->
-                                        when (event) {
-                                            Lifecycle.Event.ON_RESUME -> startDashboardServices()
-                                            Lifecycle.Event.ON_PAUSE -> vm.stopSensors()
-                                            Lifecycle.Event.ON_STOP -> {
-                                                vm.stopSensors()
-                                                vm.stopTelemetry()
-                                            }
-                                            else -> Unit
-                                        }
-                                    }
-                                    lifecycle.addObserver(observer)
-
-                                    // ON_RESUME may have happened before this observer was attached
-                                    // during an in-app navigation. Start explicitly for that case.
-                                    startDashboardServices()
-
-                                    onDispose {
-                                        lifecycle.removeObserver(observer)
-                                        vm.stopSensors()
-                                        vm.stopTelemetry()
-                                    }
-                                }
-
                                 LaunchedEffect(appPinEnabled, appPinUnlocked) {
                                     if (!appPinEnabled || appPinUnlocked) {
                                         requestEssentialPermissionsOnce()
                                         scheduleBackgroundWorkSafely()
-                                    } else {
-                                        vm.stopSensors()
-                                        vm.stopTelemetry()
                                     }
                                 }
                                 val isAcademyOpen   by vm.isAcademyOpen.collectAsState()
                                 val isResourcesOpen by vm.isResourcesOpen.collectAsState()
                                 val isSettingsOpen  by vm.isSettingsOpen.collectAsState()
-                                val isVaultViewOpen by vm.isVaultViewOpen.collectAsState()
 
                                 LaunchedEffect(isAcademyOpen)   { if (isAcademyOpen)   { activeTab = "academy";   vm.setAcademyOpen(false) } }
                                 LaunchedEffect(isResourcesOpen) { if (isResourcesOpen) { activeTab = "resources"; vm.setResourcesOpen(false) } }
