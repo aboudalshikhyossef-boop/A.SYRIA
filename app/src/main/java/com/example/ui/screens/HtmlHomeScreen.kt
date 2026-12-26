@@ -629,12 +629,12 @@ fun HtmlHomeScreen(
                     val savedAmber = HtmlThemePrefs.isAmber(context)
                     val initScript = buildString {
                         append(HtmlThemePrefs.applyThemeJs(savedAmber))
-                        append("go('home');")
                         if (latestScreenActive) {
                             append("window.__setHomeData && window.__setHomeData(")
                             append(buildHomePayloadJson().toString())
                             append(");")
                         }
+                        append("go('home');")
                     }
                     view.evaluateJavascript(initScript) {
                         pageLoaded = true
