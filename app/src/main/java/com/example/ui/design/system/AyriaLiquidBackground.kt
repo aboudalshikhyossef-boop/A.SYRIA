@@ -1,11 +1,5 @@
 package com.example.ui.design.system
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -26,11 +20,10 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlin.math.max
-import kotlin.math.sin
 
 /**
  * CSS-derived liquid background. Each background plane is its own Haze source:
- * the solid base and SVG artwork are static, while only the blob plane animates.
+ * the solid base, gradient blobs, SVG artwork, and water beads are all static.
  * Haze composes the ordered source layers and blurs them for glass consumers.
  */
 @Composable
@@ -40,16 +33,6 @@ fun AyriaLiquidBackground(
     content: @Composable BoxScope.(HazeState) -> Unit
 ) {
     val hazeState = remember { HazeState() }
-    val transition = rememberInfiniteTransition(label = "ayria_liquid_background")
-    val drift = transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(18_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "ayria_blob_drift"
-    )
 
     Box(modifier = modifier.background(palette.background)) {
         // The opaque CSS --bg plane is static and is captured only once.
@@ -124,27 +107,20 @@ fun AyriaLiquidBackground(
                         end = Offset(250f, 280f)
                     )
                     onDrawBehind {
-                        val phase = drift.value
                         withTransform({
                             translate(left = originX, top = originY)
                             scale(cssScale, cssScale, pivot = Offset.Zero)
                         }) {
                             // CSS right:-70px places the first blob at x=210.
                             withTransform({
-                                translate(
-                                    left = 210f + sin(phase * 3.14159f) * 7f,
-                                    top = -60f + sin(phase * 3.14159f) * 5f
-                                )
+                                translate(left = 210f, top = -60f)
                             }) {
                                 drawPath(blobOne, blobBrushA)
                                 drawPath(blobOne, blobHighlight)
                             }
 
                             withTransform({
-                                translate(
-                                    left = -90f + sin(phase * 3.14159f + 1.2f) * 5f,
-                                    top = 330f + sin(phase * 3.14159f + 1.2f) * 6f
-                                )
+                                translate(left = -90f, top = 330f)
                                 rotate(degrees = 40f, pivot = Offset(105f, 115f))
                             }) {
                                 drawPath(blobTwo, blobBrushC)
