@@ -136,6 +136,10 @@ class HtmlPreviewScreenTest {
         assertTrue("HTML must expose bilingual tabsAr and tabsEn", html.contains("tabsAr") && html.contains("tabsEn"))
         assertTrue("HTML must expose bilingual introAr and introEn", html.contains("introAr") && html.contains("introEn"))
         assertTrue("HTML must expose __setHomeData", html.contains("window.__setHomeData=function"))
+        assertTrue("Home countdown must have a dedicated text node", html.contains("homePrayerCountdown"))
+        assertTrue("Home data must skip unchanged structure", html.contains("sameStructure"))
+        assertTrue("Page blocks must use incremental keys", html.contains("pageBlockKey"))
+        assertTrue("Page interactions must not be rebound on every payload", html.contains("pv.dataset.bound==='1'"))
         assertTrue("HTML must route scan button to onScanNow", html.contains("window.AsyriaBridge.onScanNow()"))
 
         val requiredFonts = listOf(

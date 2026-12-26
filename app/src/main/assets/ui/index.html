@@ -254,6 +254,20 @@ function curTabs(){return isAr?tabsAr:tabsEn}
 
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]))}
 let homeData=null;
+function renderHomeRow(r,t,rowStyle){
+ const countdown=r.countdown===undefined?'':`<span id="homePrayerCountdown">${esc(r.countdown)}</span>`;
+ const separator=r.countdown===undefined?'':' · ';
+ return `<button class="row glass" style="${rowStyle}" data-action="${esc(r.action)}"><span class="well">${icon(r.icon||t[0])}</span><div><b>${esc(r.title)}</b><small>${esc(r.subtitle)}${separator}${countdown}</small></div></button>`;
+}
+function homeRenderKey(d){
+ return JSON.stringify(d,(k,v)=>k==='countdown'?'':k==='nextPrayerCountdown'?undefined:v);
+}
+function updateHomeCountdown(d){
+ const value=d&&d.nextPrayerCountdown!==undefined?d.nextPrayerCountdown:
+  (d&&d.homeRows||[]).find(r=>r&&r.countdown!==undefined)?.countdown;
+ const node=$('homePrayerCountdown');
+ if(node&&value!==undefined&&node.textContent!==String(value))node.textContent=String(value);
+}
 function render(){
  const activeTabs=curTabs(), t=activeTabs[sel], hrs=new Date().getHours();
  $('hello').textContent=isAr?(hrs<12?'صباح الخير':'مساء الخير'):(hrs<12?'Good morning':'Good evening');
@@ -263,7 +277,7 @@ function render(){
  if(hasHomeBridge()&&homeData){
   const realRows=homeData.tabRows&&homeData.tabRows[sel];
   if(sel&&realRows){
-   $('view').innerHTML=realRows.map(r=>`<button class="row glass" style="${rowStyle}" data-action="${esc(r.action)}"><span class="well">${icon(r.icon||t[0])}</span><div><b>${esc(r.title)}</b><small>${esc(r.subtitle)}</small></div></button>`).join('');
+   $('view').innerHTML=realRows.map(r=>renderHomeRow(r,t,rowStyle)).join('');
    return;
   }
   if(!sel){
@@ -387,6 +401,8 @@ function renderBlock(b,rowStyle){
  return '';
 }
 function bindPageInteractions(pv){
+ if(pv.dataset.bound==='1')return;
+ pv.dataset.bound='1';
  pv.oninput=e=>{
   const f=e.target.closest('[data-field-id]');
   if(f)pageDrafts[f.dataset.fieldId]=f.value;
@@ -416,6 +432,7 @@ function bindPageInteractions(pv){
  };
 }
 window.__clearPageDraft=function(id){if(id)delete pageDrafts[id];else Object.keys(pageDrafts).forEach(k=>delete pageDrafts[k])};
+function pageBlockKey(b,rowStyle){return JSON.stringify([rowStyle,b])}
 window.__setPageBlocks=function(d){
  if(!d)return;
  $('pageSub').textContent=d.subtitle||'';
@@ -432,7 +449,18 @@ window.__setPageBlocks=function(d){
  const focusId=active&&active.dataset?active.dataset.fieldId:null;
  const selStart=focusId&&typeof active.selectionStart==='number'?active.selectionStart:null;
  const scrollTop=pv.scrollTop;
- pv.innerHTML=(d.blocks||[]).map(b=>renderBlock(b,rowStyle)).join('');
+ const blocks=d.blocks||[];
+ blocks.forEach((b,i)=>{
+  const key=pageBlockKey(b,rowStyle);
+  const current=pv.children[i];
+  if(current&&current.dataset.pageBlockKey===key)return;
+  const replacement=document.createElement('div');
+  replacement.className='pageBlock';
+  replacement.dataset.pageBlockKey=key;
+  replacement.innerHTML=renderBlock(b,rowStyle);
+  if(current)current.replaceWith(replacement);else pv.appendChild(replacement);
+ });
+ while(pv.children.length>blocks.length)pv.lastElementChild.remove();
  bindPageInteractions(pv);
  if(d.scrollToBottom){pv.scrollTop=pv.scrollHeight}else{pv.scrollTop=scrollTop}
  if(focusId){
@@ -560,7 +588,17 @@ window.__setLocale=function(ar){
  if($('home').classList.contains('on'))render();
 };
 window.__setTheme=function(isAmber){phone.classList.toggle("amber",!!isAmber)};
-window.__setHomeData=function(d){homeData=d;if(d&&typeof d.isArabic==='boolean'&&d.isArabic!==isAr){window.__setLocale(d.isArabic);return}if($('home').classList.contains('on')){render()}};
+window.__setHomeData=function(d){
+ if(!d)return;
+ const previous=homeData;
+ const sameStructure=previous&&homeRenderKey(previous)===homeRenderKey(d);
+ const sameCountdown=previous&&previous.nextPrayerCountdown===d.nextPrayerCountdown;
+ homeData=d;
+ if(d&&typeof d.isArabic==='boolean'&&d.isArabic!==isAr){window.__setLocale(d.isArabic);return}
+ if($('home').classList.contains('on')){
+  if(sameStructure){if(!sameCountdown)updateHomeCountdown(d)}else{render()}
+ }
+};
 window.__showHomeToast=function(m){toast(m)};
 function hasPinBridge(){return window.AsyriaBridge&&typeof window.AsyriaBridge.onPinKey==="function"}
 window.__setPinUi=function(n,msg,title,percent){if(typeof title==="string"&&title.length){const h=document.querySelector("#pin h2");if(h)h.textContent=title}const p=typeof percent==="number"?percent:Math.max(0,Math.min(6,n))/6*100;$("fill").style.height=p+"%";$("count").textContent=msg||""};

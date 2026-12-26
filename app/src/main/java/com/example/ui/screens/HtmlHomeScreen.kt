@@ -257,7 +257,8 @@ fun HtmlHomeScreen(
                     "prayer",
                     "book",
                     if (isArabic) "مواقيت الصلاة" else "Prayer Times",
-                    "$displayPrayerName $nextPrayerTime · $nextPrayerCountdown"
+                    "$displayPrayerName $nextPrayerTime",
+                    countdown = nextPrayerCountdown
                 )
             )
             put(
@@ -454,6 +455,7 @@ fun HtmlHomeScreen(
 
         return JSONObject().apply {
             put("isArabic", isArabic)
+            put("nextPrayerCountdown", nextPrayerCountdown)
             put("gaugePercent", posture.percent)
             put("gaugeTitle", posture.title)
             put("gaugeSubtitle", posture.subtitle)
@@ -570,7 +572,7 @@ fun HtmlHomeScreen(
                             deviceSecure = isDeviceSecureNow()
                             lastCheckMs = now
                             homePrefs.edit().putLong(KEY_LAST_CHECK_MS, now).apply()
-                            pushHomeData(this)
+                            if (latestScreenActive) pushHomeData(this)
                             latestOpenRoute("posture")
                         }
                     },
@@ -588,7 +590,7 @@ fun HtmlHomeScreen(
                             isAmber = newAmber
                             HtmlThemePrefs.setAmber(context, newAmber)
                             setBackgroundColor(HtmlThemePrefs.backgroundColor(newAmber))
-                            pushHomeData(this)
+                            if (latestScreenActive) pushHomeData(this)
                         }
                     },
                     onTabChanged = { index ->
@@ -649,11 +651,13 @@ fun HtmlHomeScreen(
     }
 
     pushHomeData = { view ->
-        val json = buildHomePayloadJson().toString()
-        view.evaluateJavascript(
-            "window.__setLocale && window.__setLocale($isArabic);window.__setHomeData && window.__setHomeData($json);",
-            null
-        )
+        if (latestScreenActive) {
+            val json = buildHomePayloadJson().toString()
+            view.evaluateJavascript(
+                "window.__setHomeData && window.__setHomeData($json);",
+                null
+            )
+        }
     }
 
     LaunchedEffect(pageLoaded, isScreenActive) {
@@ -673,6 +677,7 @@ fun HtmlHomeScreen(
                     "${HtmlThemePrefs.applyThemeJs(savedAmber)}window.__setLocale && window.__setLocale($isArabic);",
                     null
                 )
+                pushHomeData(webView)
             } else {
                 webView.onPause()
             }
@@ -683,7 +688,7 @@ fun HtmlHomeScreen(
         pageLoaded, isAmber, posture, nextPrayerName, nextPrayerTime, nextPrayerCountdown,
         qiblaDirection, connectionType, ipAddress, batteryPct, ambientInsight, appPinEnabled, isArabic
     ) {
-        if (pageLoaded) {
+        if (pageLoaded && isScreenActive) {
             pushHomeData(webView)
         }
     }
@@ -726,10 +731,17 @@ fun HtmlHomeScreen(
     )
 }
 
-private fun rowJson(action: String, icon: String, title: String, subtitle: String): JSONObject =
+private fun rowJson(
+    action: String,
+    icon: String,
+    title: String,
+    subtitle: String,
+    countdown: String? = null
+): JSONObject =
     JSONObject().apply {
         put("action", action)
         put("icon", icon)
         put("title", title)
         put("subtitle", subtitle)
+        if (countdown != null) put("countdown", countdown)
     }

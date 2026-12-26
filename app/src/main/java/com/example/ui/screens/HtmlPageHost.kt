@@ -91,6 +91,7 @@ fun HtmlPageHost(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var pageLoaded by remember { mutableStateOf(false) }
+    val lastPayloadJson = remember { mutableStateOf<String?>(null) }
 
     val latestPayload by rememberUpdatedState(payload)
     val latestAmber by rememberUpdatedState(isAmber)
@@ -219,6 +220,7 @@ fun HtmlPageHost(
                         append(latestPayload)
                         append(");")
                     }
+                    lastPayloadJson.value = latestPayload.toString()
                     view.evaluateJavascript(initScript) {
                         pageLoaded = true
                         if (view.visibility != View.VISIBLE) {
@@ -241,6 +243,9 @@ fun HtmlPageHost(
 
     LaunchedEffect(pageLoaded, payload) {
         if (pageLoaded) {
+            val payloadJson = payload.toString()
+            if (payloadJson == lastPayloadJson.value) return@LaunchedEffect
+            lastPayloadJson.value = payloadJson
             val fn = if (useBlocksIncrementalUpdate && payload.optString("mode") == "blocks") {
                 "window.__setPage && window.__setPage($payload);"
             } else {
