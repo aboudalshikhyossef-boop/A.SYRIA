@@ -203,8 +203,8 @@ class NativePinFlowInstrumentedTest {
         (0..9).forEach { digit ->
             composeRule.onNodeWithContentDescription(digit.toString()).assertExists()
         }
-        composeRule.onNodeWithContentDescription("Biometric").assertExists()
-        composeRule.onNodeWithContentDescription("Delete").assertExists()
+        composeRule.onNodeWithContentDescription("البصمة").assertExists()
+        composeRule.onNodeWithContentDescription("حذف").assertExists()
     }
 
     @Test
