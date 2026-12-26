@@ -262,11 +262,11 @@ jobs:
           pre-emulator-launch-script: 'grep -E "^(target|image.sysdir.1|hw.ramSize|disk.dataPartition.size)=" "$ANDROID_AVD_HOME/test.avd/config.ini"'
           script: sh scripts/ci/run-instrumentation.sh ${{ matrix.api-level }}
 
-      - name: Upload PIN comparison images and temporary timing measurements
+      - name: Upload AGP PIN comparison outputs
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: pin-screen-comparison-api-${{ matrix.api-level }}
-          path: artifacts/pin-api-${{ matrix.api-level }}/
+          path: app/build/outputs/connected_android_test_additional_output/debug/connected/
           retention-days: 14
           if-no-files-found: error
