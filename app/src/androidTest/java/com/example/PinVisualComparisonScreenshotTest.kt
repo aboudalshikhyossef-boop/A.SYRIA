@@ -13,11 +13,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.runtime.mutableStateOf
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.platform.io.PlatformTestStorageRegistry
 import com.example.ui.screens.HtmlPinLockScreen
 import com.example.ui.screens.HtmlThemePrefs
 import com.example.ui.screens.NativePinLockScreen
-import java.io.File
-import java.io.FileOutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -41,7 +40,7 @@ class PinVisualComparisonScreenshotTest {
     val composeRule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     @Before
-    fun freezeInfiniteBackgroundClock() {
+    fun freezeComposeClockForDeterministicCaptures() {
         composeRule.mainClock.autoAdvance = false
     }
 
@@ -79,9 +78,7 @@ class PinVisualComparisonScreenshotTest {
         }
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.waitForIdle()
-        val outputDir = File(context.getExternalFilesDir(null), "pin-comparison")
-        outputDir.deleteRecursively()
-        assertTrue("Could not create screenshot output directory", outputDir.mkdirs() || outputDir.isDirectory)
+        val testStorage = PlatformTestStorageRegistry.getInstance()
         val originalAmber = HtmlThemePrefs.isAmber(context)
 
         try {
@@ -104,9 +101,12 @@ class PinVisualComparisonScreenshotTest {
 
                     val themeName = if (amber) "amber" else "cobalt"
                     val languageName = if (arabic) "ar" else "en"
-                    val file = File(outputDir, "pin-$themeName-$languageName.png")
-                    FileOutputStream(file).use { stream ->
-                        assertTrue("PNG encoder failed for $file", pair.compress(Bitmap.CompressFormat.PNG, 100, stream))
+                    val fileName = "pin-$themeName-$languageName.png"
+                    testStorage.openOutputFile("pin-comparison/$fileName").use { stream ->
+                        assertTrue(
+                            "PNG encoder failed for $fileName",
+                            pair.compress(Bitmap.CompressFormat.PNG, 100, stream)
+                        )
                     }
 
                     pair.recycle()
