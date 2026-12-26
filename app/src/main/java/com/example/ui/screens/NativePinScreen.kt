@@ -619,6 +619,34 @@ private fun PinWaterVessel(
     palette: AyriaPalette,
     fillFraction: Float
 ) {
+    val density = LocalDensity.current.density
+    val beforeShape = remember(density) {
+        androidx.compose.foundation.shape.GenericShape { size, _ ->
+            val leftY = 14f * density
+            val rightY = 10f * density
+            moveTo(0f, leftY)
+            cubicTo(0f, leftY * 0.45f, size.width * 0.16f, 0f, size.width * 0.42f, 0f)
+            lineTo(size.width * 0.54f, 0f)
+            cubicTo(size.width * 0.82f, 0f, size.width, rightY * 0.45f, size.width, rightY)
+            lineTo(size.width, size.height)
+            lineTo(0f, size.height)
+            close()
+        }
+    }
+    val afterShape = remember(density) {
+        androidx.compose.foundation.shape.GenericShape { size, _ ->
+            val leftY = 10f * density
+            val rightY = 14f * density
+            moveTo(0f, leftY)
+            cubicTo(0f, leftY * 0.45f, size.width * 0.18f, 0f, size.width * 0.50f, 0f)
+            lineTo(size.width * 0.60f, 0f)
+            cubicTo(size.width * 0.82f, 0f, size.width, rightY * 0.45f, size.width, rightY)
+            lineTo(size.width, size.height)
+            lineTo(0f, size.height)
+            close()
+        }
+    }
+
     GlassSurface(
         hazeState = hazeState,
         modifier = Modifier
@@ -634,14 +662,7 @@ private fun PinWaterVessel(
                 modifier = Modifier
                     .requiredWidth(187.dp)
                     .fillMaxHeight(fillFraction.coerceIn(0f, 1f))
-                    .clip(
-                        RoundedCornerShape(
-                            topStart = 42.dp,
-                            topEnd = 46.dp,
-                            bottomStart = 0.dp,
-                            bottomEnd = 0.dp
-                        )
-                    )
+                    .clip(beforeShape)
                     .background(palette.accentB.copy(alpha = 0.50f))
             )
             Box(
@@ -649,24 +670,12 @@ private fun PinWaterVessel(
                     .requiredWidth(187.dp)
                     .fillMaxHeight(fillFraction.coerceIn(0f, 1f))
                     .padding(top = 7.dp)
-                    .clip(
-                        RoundedCornerShape(
-                            topStart = 48.dp,
-                            topEnd = 42.dp,
-                            bottomStart = 0.dp,
-                            bottomEnd = 0.dp
-                        )
-                    )
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(palette.accentA.copy(alpha = 0.65f), Color.Transparent)
-                        )
-                    )
+                    .clip(afterShape)
+                    .background(palette.accentA)
             )
         }
     }
 }
-
 @Composable
 private fun PinKeypad(
     palette: AyriaPalette,
