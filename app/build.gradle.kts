@@ -22,6 +22,9 @@ android {
     versionName = "5.0.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    // Use AndroidX Test Storage service so Gradle pulls files written through
+    // PlatformTestStorageRegistry into AGP additional test output on connected emulators.
+    testInstrumentationRunnerArguments["useTestStorageService"] = "true"
 
     ndk {
       // Ship both ARM widths: legacy 32-bit Android and modern 64-bit devices.
@@ -124,6 +127,8 @@ dependencies {
   androidTestImplementation(libs.androidx.espresso.core)
   androidTestImplementation(libs.androidx.junit)
   androidTestImplementation(libs.androidx.runner)
+  // Enables PlatformTestStorageRegistry output collection by connectedAndroidTest.
+  androidTestUtil("androidx.test.services:test-services:1.6.0")
   // ComponentActivity must be present in the separate instrumentation APK.
   androidTestImplementation(libs.androidx.activity.compose)
   androidTestImplementation(platform(libs.androidx.compose.bom))
