@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.ui.screens.HtmlPinMode
 import com.example.ui.screens.NativePinEntryScreen
@@ -150,6 +151,42 @@ class NativePinFlowInstrumentedTest {
         assertEquals("112233", receivedPin.get())
         assertEquals("Six fast taps must submit one PIN only", 1, verifyCount.get())
         composeRule.onNodeWithText("رمز غير صحيح.").assertIsDisplayed()
+    }
+
+    @Test
+    fun slidingOffAKeyCancelsThePress() {
+        val verifyCount = AtomicInteger()
+
+        composeRule.setContent {
+            NativePinLockScreen(
+                isArabic = false,
+                failedAttempts = 0,
+                lockoutUntilMillis = 0L,
+                recoveryMode = false,
+                onVerify = { _, result ->
+                    verifyCount.incrementAndGet()
+                    result(false)
+                },
+                onForgotPin = {},
+                onResetPin = { _, result -> result(false) },
+                onUnlockAnimationStarted = {},
+                onUnlockAnimationComplete = {}
+            )
+        }
+
+        composeRule.onNodeWithTag("native_pin_key_1").performTouchInput {
+            down(center)
+            moveTo(androidx.compose.ui.geometry.Offset(size.width + 32f, center.y), durationMillis = 120)
+            up()
+        }
+
+        enterDigits("23456")
+        composeRule.waitForIdle()
+        assertEquals(
+            "A key must not register after the pointer slides outside its bounds",
+            0,
+            verifyCount.get()
+        )
     }
 
     @Test
