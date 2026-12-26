@@ -5,6 +5,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -27,9 +30,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.input.pointer.awaitPointerEvent
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -78,6 +84,7 @@ fun GlassSurface(
         )
     }
 
+    val pointerPosition = remember { mutableStateOf<Offset?>(null) }
     val saturationEffect = remember {
         RenderEffect.createColorFilterEffect(
             ColorFilter.colorMatrix(
@@ -98,6 +105,22 @@ fun GlassSurface(
                 spotColor = Color.Black.copy(alpha = AyriaGlassTokens.dropShadowAlpha)
             )
             .clip(shape)
+            .pointerInput(pointerPosition) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    pointerPosition.value = down.position
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val active = event.changes.firstOrNull { it.pressed }
+                            if (active == null) break
+                            pointerPosition.value = active.position
+                        }
+                    } finally {
+                        pointerPosition.value = null
+                    }
+                }
+            }
     ) {
         // Blur one shared background source. Saturation is applied to this blurred
         // layer only, not to sharp text or controls drawn above it.
@@ -121,11 +144,22 @@ fun GlassSurface(
                             Color.White.copy(alpha = AyriaGlassTokens.gradientMiddleAlpha),
                             Color.White.copy(alpha = AyriaGlassTokens.gradientBottomAlpha)
                         ),
-                        start = androidx.compose.ui.geometry.Offset(size.width * 0.94f, size.height * 0.02f),
-                        end = androidx.compose.ui.geometry.Offset(size.width * 0.06f, size.height * 0.98f)
+                        start = Offset(size.width * 0.94f, size.height * 0.02f),
+                        end = Offset(size.width * 0.06f, size.height * 0.98f)
                     )
+                    val pointerGlow = pointerPosition.value?.let { pointer ->
+                        Brush.radialGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0x38 / 255f),
+                                Color.Transparent
+                            ),
+                            center = pointer,
+                            radius = 150.dp.toPx()
+                        )
+                    }
                     onDrawBehind {
                         drawRect(brush = glassFill)
+                        pointerGlow?.let { drawRect(brush = it) }
                     }
                 }
         )
