@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,8 +21,15 @@ fun AppPinSettingsScreen(
     val hasPin by viewModel.hasAppPin.collectAsState()
     val failedAttempts by viewModel.appPinFailedAttempts.collectAsState()
     val lockoutUntilMillis by viewModel.appPinLockoutUntilMillis.collectAsState()
-    var mode by remember(isEnabled, hasPin) {
+    var mode by remember {
         mutableStateOf(if (isEnabled && hasPin) "overview" else "disabled")
+    }
+    LaunchedEffect(isEnabled, hasPin) {
+        // Keep an active PIN flow mounted until its own completion callback fires.
+        // This is required for the 1150ms flood to finish after a new credential is saved.
+        if (mode == "overview" || mode == "disabled") {
+            mode = if (isEnabled && hasPin) "overview" else "disabled"
+        }
     }
 
     val pinMode = when (mode) {
