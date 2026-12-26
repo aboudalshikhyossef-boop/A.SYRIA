@@ -1,5 +1,9 @@
 package com.example.ui.design
 
+import android.graphics.ColorMatrix as AndroidColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.RenderEffect as AndroidRenderEffect
+
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -17,7 +21,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,10 +35,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.RenderEffect
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -85,13 +86,13 @@ fun GlassSurface(
 
     val pointerPosition = remember { mutableStateOf<Offset?>(null) }
     val saturationEffect = remember {
-        RenderEffect.createColorFilterEffect(
-            ColorFilter.colorMatrix(
-                ColorMatrix().apply {
-                    setToSaturation(AyriaGlassTokens.saturationTarget)
+        AndroidRenderEffect.createColorFilterEffect(
+            ColorMatrixColorFilter(
+                AndroidColorMatrix().apply {
+                    setSaturation(AyriaGlassTokens.saturationTarget)
                 }
             )
-        )
+        ).asComposeRenderEffect()
     }
 
     Box(
