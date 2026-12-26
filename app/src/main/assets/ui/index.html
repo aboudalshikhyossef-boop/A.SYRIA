@@ -393,8 +393,15 @@ function renderBlock(b,rowStyle){
 }
 function bindPageInteractions(pv){
  pv.onfocusin=e=>{
-  const f=e.target.closest('[data-field-id]');
-  pendingPageFocusId=f?f.dataset.fieldId:null;
+  const target=e.target.closest('[data-field-id], [data-submit-action], [data-page-action], [data-form-action]');
+  if(!target){pendingPageFocus=null;return;}
+  if(target.dataset.fieldId!==undefined)pendingPageFocus={attribute:'data-field-id',id:target.dataset.fieldId,isField:true};
+  else if(target.dataset.submitAction!==undefined)pendingPageFocus={attribute:'data-submit-action',id:target.dataset.submitAction};
+  else if(target.dataset.pageAction!==undefined)pendingPageFocus={attribute:'data-page-action',id:target.dataset.pageAction};
+  else pendingPageFocus={attribute:'data-form-action',id:target.dataset.formAction};
+ };
+ pv.onfocusout=e=>{
+  if(!pv.contains(e.relatedTarget))pendingPageFocus=null;
  };
  pv.oninput=e=>{
   const f=e.target.closest('[data-field-id]');
@@ -425,12 +432,12 @@ function bindPageInteractions(pv){
  };
 }
 window.__clearPageDraft=function(id){if(id)delete pageDrafts[id];else Object.keys(pageDrafts).forEach(k=>delete pageDrafts[k])};
-let pageBlockNodes=[],pageBlockSignatures=[],lastPagePayloadJson=null,pendingPageFocusId=null;
+let pageBlockNodes=[],pageBlockSignatures=[],lastPagePayloadJson=null,pendingPageFocus=null;
 function setTextIfChanged(node,value){
  if(node&&node.textContent!==value)node.textContent=value;
 }
 function clearPageBlockState(){
- pageBlockNodes=[];pageBlockSignatures=[];pendingPageFocusId=null;
+ pageBlockNodes=[];pageBlockSignatures=[];pendingPageFocus=null;
 }
 window.__setPageBlocks=function(d){
  if(!d)return;
@@ -441,25 +448,35 @@ window.__setPageBlocks=function(d){
  const isLtr=d.dir==='ltr';
  if(d.dir&&document.documentElement.dir!==d.dir)document.documentElement.dir=d.dir;
  if(d.lang&&document.documentElement.lang!==d.lang)document.documentElement.lang=d.lang;
- const pv=$('pageView');
- const page=$('page');
+ const pv=$('pageView'),page=$('page');
  const textAlign=isLtr?'left':'right';
  if(pv.style.textAlign!==textAlign)pv.style.textAlign=textAlign;
  if(page.style.textAlign!==textAlign)page.style.textAlign=textAlign;
  const rowStyle=isLtr?'text-align:left':'text-align:right';
  const active=document.activeElement;
- const activeField=active&&active.dataset?active.closest('[data-field-id]'):null;
- let focusId=activeField?activeField.dataset.fieldId:pendingPageFocusId;
- let selectionStart=null,selectionEnd=null,selectionDirection=null;
- if(activeField){
-  focusId=activeField.dataset.fieldId;
-  pageDrafts[focusId]=activeField.value;
-  if(typeof activeField.selectionStart==='number'){
-   selectionStart=activeField.selectionStart;
-   selectionEnd=activeField.selectionEnd;
-   selectionDirection=activeField.selectionDirection;
+ const activeTarget=active&&active.closest
+  ?active.closest('[data-field-id], [data-submit-action], [data-page-action], [data-form-action]')
+  :null;
+ let focusTarget=pendingPageFocus;
+ let activeField=null,selectionStart=null,selectionEnd=null,selectionDirection=null;
+ if(activeTarget){
+  if(activeTarget.dataset.fieldId!==undefined){
+   activeField=activeTarget;
+   pageDrafts[activeField.dataset.fieldId]=activeField.value;
+   if(typeof activeField.selectionStart==='number'){
+    selectionStart=activeField.selectionStart;
+    selectionEnd=activeField.selectionEnd;
+    selectionDirection=activeField.selectionDirection;
+   }
+   focusTarget={attribute:'data-field-id',id:activeField.dataset.fieldId,isField:true};
+  }else if(activeTarget.dataset.submitAction!==undefined){
+   focusTarget={attribute:'data-submit-action',id:activeTarget.dataset.submitAction};
+  }else if(activeTarget.dataset.pageAction!==undefined){
+   focusTarget={attribute:'data-page-action',id:activeTarget.dataset.pageAction};
+  }else{
+   focusTarget={attribute:'data-form-action',id:activeTarget.dataset.formAction};
   }
-  pendingPageFocusId=focusId;
+  pendingPageFocus=focusTarget;
  }
  const scrollTop=pv.scrollTop,scrollLeft=pv.scrollLeft;
  const blocks=d.blocks||[];
@@ -472,8 +489,7 @@ window.__setPageBlocks=function(d){
  });
  const used=new Set();
  const nextNodes=blocks.map((block,index)=>{
-  const signature=nextSignatures[index];
-  const queue=reusable.get(signature);
+  const signature=nextSignatures[index],queue=reusable.get(signature);
   if(queue&&queue.length){const node=queue.shift();used.add(node);return node;}
   const node=document.createElement('div');
   node.style.display='contents';
@@ -492,13 +508,21 @@ window.__setPageBlocks=function(d){
  pageBlockSignatures=nextSignatures;
  bindPageInteractions(pv);
  if(d.scrollToBottom){pv.scrollTop=pv.scrollHeight}else{pv.scrollTop=scrollTop;pv.scrollLeft=scrollLeft}
- if(focusId){
-  const nf=pv.querySelector(`[data-field-id="${CSS.escape(focusId)}"]`);
-  if(nf&& !nf.disabled){
-   if(nf.value!==String(pageDrafts[focusId]??nf.value))nf.value=String(pageDrafts[focusId]);
-   if(nf!==activeField){nf.focus();if(selectionStart!==null&&nf.setSelectionRange){try{nf.setSelectionRange(selectionStart,selectionEnd,selectionDirection||'none')}catch(_){}}}
-   pendingPageFocusId=null;
-  }else{pendingPageFocusId=focusId}
+ if(focusTarget){
+  const nf=Array.from(pv.querySelectorAll('['+focusTarget.attribute+']'))
+   .find(el=>el.getAttribute(focusTarget.attribute)===focusTarget.id);
+  if(nf&&!nf.disabled){
+   if(focusTarget.isField&&pageDrafts[focusTarget.id]!==undefined&&nf.value!==pageDrafts[focusTarget.id]){
+    nf.value=pageDrafts[focusTarget.id];
+   }
+   if(nf!==activeTarget){
+    nf.focus();
+    if(selectionStart!==null&&nf.setSelectionRange){
+     try{nf.setSelectionRange(selectionStart,selectionEnd,selectionDirection||'none')}catch(_){}
+    }
+   }
+   pendingPageFocus=null;
+  }else{pendingPageFocus=focusTarget}
  }
 };
 function mountComposer(c){
