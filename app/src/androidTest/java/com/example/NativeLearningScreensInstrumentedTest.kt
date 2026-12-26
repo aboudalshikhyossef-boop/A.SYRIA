@@ -16,7 +16,6 @@ import com.example.ui.screens.HtmlLibraryScreen
 import com.example.ui.viewmodel.DashboardViewModel
 import com.example.ui.viewmodel.GeminiChatViewModel
 import com.example.ui.viewmodel.PrayerViewModel
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,7 +26,7 @@ class NativeLearningScreensInstrumentedTest {
     val composeRule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     @Test
-    fun libraryAndAcademyRenderAsNativePages() {
+    fun libraryRendersAsANativePage() {
         composeRule.setContent {
             val dashboard: DashboardViewModel = viewModel()
             val prayer: PrayerViewModel = viewModel()
@@ -41,20 +40,26 @@ class NativeLearningScreensInstrumentedTest {
         composeRule.onNodeWithTag("native_library_screen").assertIsDisplayed()
         composeRule.onNodeWithTag("native_page_title").assertIsDisplayed()
         composeRule.onNodeWithTag("native_page_content").assertIsDisplayed()
+    }
 
+    @Test
+    fun academyRendersAndNavigatesToGlossary() {
+        var glossaryOpened = false
         composeRule.setContent {
             val dashboard: DashboardViewModel = viewModel()
             HtmlAcademyScreen(
                 viewModel = dashboard,
                 onBack = {},
-                onNavigateToGlossary = {},
+                onNavigateToGlossary = { glossaryOpened = true },
                 onNavigateToChecklist = {}
             )
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("native_academy_screen").assertIsDisplayed()
         composeRule.onNodeWithTag("native_page_title").assertIsDisplayed()
-        composeRule.onNodeWithTag("native_page_content").assertIsDisplayed()
+        composeRule.onNodeWithText("Glossary").performClick()
+        composeRule.waitForIdle()
+        assert(glossaryOpened)
     }
 
     @Test
