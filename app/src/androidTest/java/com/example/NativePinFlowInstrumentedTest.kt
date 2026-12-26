@@ -1,7 +1,6 @@
 package com.example
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -29,7 +28,7 @@ class NativePinFlowInstrumentedTest {
     val composeRule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     @Before
-    fun freezeInfiniteBackgroundClock() {
+    fun freezeComposeClockForDeterministicAnimationTests() {
         composeRule.mainClock.autoAdvance = false
     }
 
@@ -95,7 +94,7 @@ class NativePinFlowInstrumentedTest {
         assertEquals(1, verifyCount.get())
         assertTrue(!floodStarted)
         composeRule.onNodeWithText("Incorrect app PIN.").assertIsDisplayed()
-        composeRule.onNodeWithTag("native_pin_unlock_flood").assertIsNotDisplayed()
+        composeRule.onNodeWithTag("native_pin_unlock_flood").assertDoesNotExist()
     }
 
     @Test
@@ -125,7 +124,7 @@ class NativePinFlowInstrumentedTest {
         // before asserting the lockout status so the initial semantics tree is committed.
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("native_pin_status").assertTextContains("Paused · retry in ")
+        composeRule.onNodeWithTag("native_pin_status").assertTextContains("Paused · retry in ", substring = true)
         composeRule.onNodeWithTag("native_pin_key_1").assertIsNotEnabled()
         composeRule.onNodeWithTag("native_pin_key_del").assertIsNotEnabled()
 
@@ -157,7 +156,7 @@ class NativePinFlowInstrumentedTest {
         // before asserting the lockout status so the initial semantics tree is committed.
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("native_pin_status").assertTextContains("Paused · retry in ")
+        composeRule.onNodeWithTag("native_pin_status").assertTextContains("Paused · retry in ", substring = true)
         composeRule.onNodeWithTag("native_pin_key_1").assertIsNotEnabled()
         composeRule.onNodeWithTag("native_pin_key_del").assertIsNotEnabled()
         composeRule.onNodeWithTag("native_pin_key_touch").assertIsNotEnabled()
