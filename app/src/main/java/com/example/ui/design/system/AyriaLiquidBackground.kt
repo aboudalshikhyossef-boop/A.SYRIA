@@ -27,7 +27,6 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import kotlin.math.max
 import kotlin.math.sin
 
@@ -44,7 +43,7 @@ fun AyriaLiquidBackground(
     palette: AyriaPalette = LocalAyriaPalette.current,
     content: @Composable BoxScope.(HazeState) -> Unit
 ) {
-    val hazeState = rememberHazeState()
+    val hazeState = remember { HazeState() }
     val transition = rememberInfiniteTransition(label = "ayria_liquid_background")
     val drift = transition.animateFloat(
         initialValue = 0f,
@@ -172,16 +171,18 @@ fun AyriaLiquidBackground(
                         Triple(42f, 455f, 11f),
                         Triple(312f, 715f, 17f)
                     )
-                    val beadBrush = Brush.radialGradient(
-                        colorStops = arrayOf(
-                            0f to Color.White.copy(alpha = 0.80f),
-                            0.20f to palette.accentB.copy(alpha = 0.30f),
-                            0.75f to palette.accentA.copy(alpha = 0.18f),
-                            1f to palette.accentB.copy(alpha = 0.55f)
-                        ),
-                        center = css(58f, 128f),
-                        radius = 30f * cssScale
-                    )
+                    val beadBrushes = beads.map { (x, y, radius) ->
+                        Brush.radialGradient(
+                            colorStops = arrayOf(
+                                0f to Color.White.copy(alpha = 0.80f),
+                                0.20f to palette.accentB.copy(alpha = 0.30f),
+                                0.75f to palette.accentA.copy(alpha = 0.18f),
+                                1f to palette.accentB.copy(alpha = 0.55f)
+                            ),
+                            center = css(x, y),
+                            radius = radius * cssScale * 1.55f
+                        )
+                    }
                     onDrawBehind {
                         val phase = drift.value
                         drawRect(baseGradient)
@@ -189,7 +190,7 @@ fun AyriaLiquidBackground(
                         // Three soft liquid blobs. They are translated as one draw pass.
                         withTransform({
                             translate(
-                                left = css(-70f + sin(phase * 3.14159f) * 7f, 0f).x,
+                                left = css(210f + sin(phase * 3.14159f) * 7f, 0f).x,
                                 top = css(0f, -60f + sin(phase * 3.14159f) * 5f).y - originY
                             )
                         }) {
@@ -210,7 +211,7 @@ fun AyriaLiquidBackground(
 
                         withTransform({
                             translate(
-                                left = css(-90f - 90f + sin(phase * 3.14159f + 1.2f) * 5f, 0f).x,
+                                left = css(-90f + sin(phase * 3.14159f + 1.2f) * 5f, 0f).x,
                                 top = css(0f, 330f + sin(phase * 3.14159f + 1.2f) * 6f).y - originY
                             )
                             rotate(
@@ -247,7 +248,7 @@ fun AyriaLiquidBackground(
                             val (x, y, radius) = bead
                             val pulse = 0.92f + 0.08f * sin(phase * 6.28318f + index * 1.13f)
                             drawCircle(
-                                brush = beadBrush,
+                                brush = beadBrushes[index],
                                 radius = radius * cssScale * pulse,
                                 center = css(x, y)
                             )
