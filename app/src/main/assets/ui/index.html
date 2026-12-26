@@ -253,7 +253,12 @@ const tabsEn=[
 function curTabs(){return isAr?tabsAr:tabsEn}
 
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]))}
-let homeData=null,lastHomeDataJson=null;
+let homeData=null,lastHomeDataJson=null,lastHomeMarkup=null;
+function setHomeMarkup(markup){
+ if(markup===lastHomeMarkup)return;
+ lastHomeMarkup=markup;
+ $('view').innerHTML=markup;
+}
 function render(){
  const activeTabs=curTabs(), t=activeTabs[sel], hrs=new Date().getHours();
  $('hello').textContent=isAr?(hrs<12?'صباح الخير':'مساء الخير'):(hrs<12?'Good morning':'Good evening');
@@ -263,7 +268,7 @@ function render(){
  if(hasHomeBridge()&&homeData){
   const realRows=homeData.tabRows&&homeData.tabRows[sel];
   if(sel&&realRows){
-   $('view').innerHTML=realRows.map(r=>`<button class="row glass" style="${rowStyle}" data-action="${esc(r.action)}"><span class="well">${icon(r.icon||t[0])}</span><div><b>${esc(r.title)}</b><small>${esc(r.subtitle)}</small></div></button>`).join('');
+   setHomeMarkup(realRows.map(r=>`<button class="row glass" style="${rowStyle}" data-action="${esc(r.action)}"><span class="well">${icon(r.icon||t[0])}</span><div><b>${esc(r.title)}</b><small>${esc(r.subtitle)}</small></div></button>`).join(''));
    return;
   }
   if(!sel){
@@ -273,13 +278,13 @@ function render(){
       : esc(r.subtitle);
      return `<button class="row glass" style="${rowStyle}" data-action="${esc(r.action)}"><span class="well">${icon(r.icon)}</span><div><b>${esc(r.title)}</b><small>${subtitle}</small></div></button>`;
     }).join('');
-   $('view').innerHTML=`<div class="gauge glass"><div class="water" id="level" style="height:${Number(homeData.gaugePercent||0)}%"></div>${icon('shield')}<h3 id="state">${esc(homeData.gaugeTitle)}</h3><p id="when">${esc(homeData.gaugeSubtitle)}</p><button class="scan glass" id="scan">${scanLabel}</button></div><div class="niches">${[2,3,1].map(i=>`<button class="glass" data-i="${i}"><span class="well">${icon(activeTabs[i][0])}</span>${activeTabs[i][1]}</button>`).join('')}</div><div style="margin-top:16px">${extra}</div>`;
+   setHomeMarkup(`<div class="gauge glass"><div class="water" id="level" style="height:${Number(homeData.gaugePercent||0)}%"></div>${icon('shield')}<h3 id="state">${esc(homeData.gaugeTitle)}</h3><p id="when">${esc(homeData.gaugeSubtitle)}</p><button class="scan glass" id="scan">${scanLabel}</button></div><div class="niches">${[2,3,1].map(i=>`<button class="glass" data-i="${i}"><span class="well">${icon(activeTabs[i][0])}</span>${activeTabs[i][1]}</button>`).join('')}</div><div style="margin-top:16px">${extra}</div>`);
    return;
   }
  }
- $('view').innerHTML=sel?t.slice(3).map(([a,b])=>`<button class="row glass" style="${rowStyle}" data-t="${a}"><span class="well">${icon(t[0])}</span><div><b>${a}</b><small>${b}</small></div></button>`).join('')
+ setHomeMarkup(sel?t.slice(3).map(([a,b])=>`<button class="row glass" style="${rowStyle}" data-t="${a}"><span class="well">${icon(t[0])}</span><div><b>${a}</b><small>${b}</small></div></button>`).join('')
  :`<div class="gauge glass"><div class="water" id="level"></div>${icon('shield')}<h3 id="state">${isAr?'بياناتك محمية':'Local posture ready'}</h3><p id="when">${isAr?'جاهز للفحص':'Ready to check'}</p><button class="scan glass" id="scan">${scanLabel}</button></div>
- <div class="niches">${[2,3,1].map(i=>`<button class="glass" data-i="${i}"><span class="well">${icon(activeTabs[i][0])}</span>${activeTabs[i][1]}</button>`).join('')}</div>`;
+ <div class="niches">${[2,3,1].map(i=>`<button class="glass" data-i="${i}"><span class="well">${icon(activeTabs[i][0])}</span>${activeTabs[i][1]}</button>`).join('')}</div>`);
 }
 $('view').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
