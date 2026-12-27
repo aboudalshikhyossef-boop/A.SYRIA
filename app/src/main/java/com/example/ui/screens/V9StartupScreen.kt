@@ -136,7 +136,7 @@ fun V9StartupScreen(
         localThemeKey
     }
     var currentScreen by remember(startOnIntro) {
-        mutableStateOf(if (startOnIntro) V9StartupDestination.INTRO else HtmlStartupDestination.SPLASH)
+        mutableStateOf(if (startOnIntro) V9StartupDestination.INTRO else V9StartupDestination.SPLASH)
     }
     var pendingSplashEnter by remember { mutableStateOf(false) }
     var completedOnce by remember { mutableStateOf(false) }
@@ -147,7 +147,7 @@ fun V9StartupScreen(
         if (themeController != null) {
             themeController(nextKey)
         } else {
-            HtmlThemePrefs.setThemeKey(context, nextKey)
+            V9ThemePrefs.setThemeKey(context, nextKey)
             AyriaColors.selectTheme(nextKey)
         }
     }
@@ -162,9 +162,9 @@ fun V9StartupScreen(
     fun handleSplashEnter() {
         when (resolveSplashEntryDestination(isDataLoaded, onboardingCompleted)) {
             null -> pendingSplashEnter = true
-            HtmlStartupDestination.DASHBOARD -> finishToDashboard()
-            HtmlStartupDestination.INTRO -> currentScreen = HtmlStartupDestination.INTRO
-            HtmlStartupDestination.SPLASH -> Unit
+            V9StartupDestination.DASHBOARD -> finishToDashboard()
+            V9StartupDestination.INTRO -> currentScreen = V9StartupDestination.INTRO
+            V9StartupDestination.SPLASH -> Unit
         }
     }
 
@@ -180,15 +180,15 @@ fun V9StartupScreen(
         if (pendingSplashEnter && isDataLoaded) {
             pendingSplashEnter = false
             when (resolveSplashEntryDestination(isDataLoaded, onboardingCompleted)) {
-                HtmlStartupDestination.DASHBOARD -> finishToDashboard()
-                HtmlStartupDestination.INTRO -> currentScreen = HtmlStartupDestination.INTRO
+                V9StartupDestination.DASHBOARD -> finishToDashboard()
+                V9StartupDestination.INTRO -> currentScreen = V9StartupDestination.INTRO
                 else -> Unit
             }
         }
     }
 
-    BackHandler(enabled = currentScreen == HtmlStartupDestination.INTRO && !startOnIntro) {
-        currentScreen = HtmlStartupDestination.SPLASH
+    BackHandler(enabled = currentScreen == V9StartupDestination.INTRO && !startOnIntro) {
+        currentScreen = V9StartupDestination.SPLASH
     }
 
     val layoutDir = if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
@@ -212,15 +212,15 @@ fun V9StartupScreen(
                     modifier = Modifier.fillMaxSize()
                 ) { destination ->
                     when (destination) {
-                        HtmlStartupDestination.SPLASH -> V9SplashContent(
+                        V9StartupDestination.SPLASH -> V9SplashContent(
                             isArabic = isArabic,
                             themeKey = activeThemeKey,
                             isPending = pendingSplashEnter,
                             onToggleTheme = ::toggleTheme,
                             onEnterClick = ::handleSplashEnter
                         )
-                        HtmlStartupDestination.INTRO,
-                        HtmlStartupDestination.DASHBOARD -> V9IntroContent(
+                        V9StartupDestination.INTRO,
+                        V9StartupDestination.DASHBOARD -> V9IntroContent(
                             isArabic = isArabic,
                             themeKey = activeThemeKey,
                             onToggleTheme = ::toggleTheme,
