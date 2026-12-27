@@ -45,7 +45,7 @@ fun V9AboutScreen(
             if (themeController != null) {
                 themeController(nextKey)
             } else {
-                HtmlThemePrefs.setThemeKey(context, nextKey)
+                V9ThemePrefs.setThemeKey(context, nextKey)
                 AyriaColors.selectTheme(nextKey)
             }
         }
