@@ -96,6 +96,8 @@ import kotlinx.coroutines.Dispatchers
   accentColor: cyan|amber|green|white|red|purple
   primaryHex: hex color e.g. #FF5500
   backgroundHex: hex background e.g. #0D1117
+  visualTheme: blue|amber|emerald
+  autoVisualTheme: true|false
   fontSize: 10 to 24
   fontWeight: light|normal|bold
   cornerRadius: 0 to 32

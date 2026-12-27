@@ -10,10 +10,11 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.data.chat.ChatMessage
 import com.example.data.chat.ChatMessageDao
+import com.example.data.chat.ChatSession
 
 @Database(
-    entities = [InventorIdea::class, ChatMessage::class, VaultItem::class],
-    version = 4,
+    entities = [InventorIdea::class, ChatMessage::class, VaultItem::class, ChatSession::class],
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -91,6 +92,23 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS chat_sessions (" +
+                        "id TEXT NOT NULL PRIMARY KEY, " +
+                        "title TEXT NOT NULL, " +
+                        "createdAt INTEGER NOT NULL, " +
+                        "updatedAt INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "INSERT OR IGNORE INTO chat_sessions (id, title, createdAt, updatedAt) " +
+                        "SELECT sessionId, 'المحادثة السابقة', MIN(timestamp), MAX(timestamp) " +
+                        "FROM chat_messages GROUP BY sessionId"
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -101,7 +119,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "sovereign_archive_db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { INSTANCE = it }
             }

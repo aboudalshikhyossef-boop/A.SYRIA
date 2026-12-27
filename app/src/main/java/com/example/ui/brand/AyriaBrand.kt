@@ -99,10 +99,29 @@ internal object AyriaColors {
         glass = Color(0x2A9B5B2B)
     )
 
+    private val emerald = Palette(
+        abyss = Color(0xFF061A16),
+        deep = Color(0xFF0B2923),
+        ocean = Color(0xFF103A33),
+        panel = Color(0xFF164C42),
+        teal = Color(0xFF56E6B8),
+        glacier = Color(0xFFD8F7EE),
+        ion = Color(0xFF149674),
+        pearl = Color(0xFFEEFFF9),
+        muted = Color(0xFF93C9BB),
+        dim = Color(0xFF5B9184),
+        line = Color(0x4556E6B8),
+        glass = Color(0x2220B48D)
+    )
+
     @Volatile private var active = blue
 
     fun selectTheme(theme: String) {
-        active = if (theme == "amber") amber else blue
+        active = when (theme) {
+            "amber" -> amber
+            "emerald" -> emerald
+            else -> blue
+        }
     }
 
     val abyss get() = active.abyss

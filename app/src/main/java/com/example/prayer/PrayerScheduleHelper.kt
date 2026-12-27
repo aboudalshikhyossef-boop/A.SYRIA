@@ -78,10 +78,11 @@ object PrayerScheduleHelper {
         startDate: LocalDate = LocalDate.now(),
         days: Int = 30,
         isArabic: Boolean,
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        is12HourFormat: Boolean = false
     ): List<MonthlyPrayerDay> {
         val locale = if (isArabic) Locale("ar") else Locale.ENGLISH
-        val timeFmt = SimpleDateFormat("hh:mm a", locale)
+        val timeFmt = SimpleDateFormat(if (is12HourFormat) "hh:mm a" else "HH:mm", locale)
         val gregFmt = SimpleDateFormat(if (isArabic) "d MMM" else "d MMM", locale)
         val params = PrayerCalculation.parameters()
         val safeDays = days.coerceIn(1, 31)

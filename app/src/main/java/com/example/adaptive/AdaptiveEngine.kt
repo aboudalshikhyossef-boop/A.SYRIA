@@ -17,7 +17,7 @@ data class UIConfig(
     val accentColor: String    = "cyan",      // cyan | amber | green | white | red | purple
     val primaryHex: String     = "",          // custom hex override e.g. "#FF5500" (overrides accentColor)
     val backgroundHex: String  = "",          // custom background hex e.g. "#0D1117"
-    val visualTheme: String    = "blue",      // blue | amber
+    val visualTheme: String    = "blue",      // blue | amber | emerald
     val autoVisualTheme: Boolean = true,       // amber from 18:00 to 05:59, blue otherwise
 
     // ── Typography ───────────────────────────────────────────────────────────
@@ -82,7 +82,7 @@ class AdaptiveEngine(private val context: Context) {
             "accentColor"       to { v -> v in setOf("cyan", "amber", "green", "white", "red", "purple") },
             "primaryHex"        to { v -> v.isEmpty() || HEX_REGEX.matches(v) },
             "backgroundHex"     to { v -> v.isEmpty() || HEX_REGEX.matches(v) },
-            "visualTheme"       to { v -> v == "blue" || v == "amber" },
+            "visualTheme"       to { v -> v == "blue" || v == "amber" || v == "emerald" },
             "autoVisualTheme"   to { v -> v == "true" || v == "false" },
             // Typography
             "fontSize"          to { v -> v.toFloatOrNull()?.let { it in 10f..24f } ?: false },
@@ -115,7 +115,7 @@ class AdaptiveEngine(private val context: Context) {
                     ?: defaults.primaryHex,
                 backgroundHex = config.backgroundHex.takeIf { it.isEmpty() || HEX_REGEX.matches(it) }
                     ?: defaults.backgroundHex,
-                visualTheme = config.visualTheme.takeIf { it == "blue" || it == "amber" }
+                visualTheme = config.visualTheme.takeIf { it == "blue" || it == "amber" || it == "emerald" }
                     ?: defaults.visualTheme,
                 fontSize = config.fontSize.takeIf { it.isFinite() && it in 10f..24f }
                     ?: defaults.fontSize,

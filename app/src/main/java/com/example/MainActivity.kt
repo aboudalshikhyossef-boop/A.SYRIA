@@ -2,6 +2,7 @@ package com.example
 
 import android.Manifest
 import android.app.KeyguardManager
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -43,21 +44,21 @@ import com.example.ui.design.ayriaForwardExitTransition
 import com.example.ui.design.ayriaPopEnterTransition
 import com.example.ui.design.ayriaPopExitTransition
 import com.example.ui.screens.AppPinSettingsScreen
-import com.example.ui.screens.HtmlAboutScreen
-import com.example.ui.screens.HtmlAcademyScreen
-import com.example.ui.screens.HtmlChecklistScreen
-import com.example.ui.screens.HtmlFeedbackScreen
-import com.example.ui.screens.HtmlGeminiChatScreen
-import com.example.ui.screens.HtmlGlossaryScreen
-import com.example.ui.screens.HtmlHomeScreen
-import com.example.ui.screens.HtmlLibraryScreen
-import com.example.ui.screens.HtmlLinkScannerScreen
-import com.example.ui.screens.HtmlPinLockScreen
-import com.example.ui.screens.HtmlPreviewScreen
-import com.example.ui.screens.HtmlResourcesScreen
-import com.example.ui.screens.HtmlSecureVaultScreen
-import com.example.ui.screens.HtmlSecurityPostureScreen
-import com.example.ui.screens.HtmlSettingsScreen
+import com.example.ui.screens.V9AboutScreen
+import com.example.ui.screens.V9AcademyScreen
+import com.example.ui.screens.V9ChecklistScreen
+import com.example.ui.screens.V9FeedbackScreen
+import com.example.ui.screens.V9GeminiChatScreen
+import com.example.ui.screens.V9GlossaryScreen
+import com.example.ui.screens.V9HomeScreen
+import com.example.ui.screens.V9LibraryScreen
+import com.example.ui.screens.V9LinkScannerScreen
+import com.example.ui.screens.V9PinLockScreen
+import com.example.ui.screens.V9ResourcesScreen
+import com.example.ui.screens.V9SecureVaultScreen
+import com.example.ui.screens.V9SecurityPostureScreen
+import com.example.ui.screens.V9SettingsScreen
+import com.example.ui.screens.V9StartupScreen
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.viewmodel.DashboardViewModel
 import com.example.ui.viewmodel.GeminiChatViewModel
@@ -73,16 +74,29 @@ class MainActivity : FragmentActivity() {
     private var hasRequestedPermissions = false
     private var hasScheduledBackgroundWork = false
     private var showingHtmlStartup = true
+    private val pendingSharedText = mutableStateOf<String?>(null)
 
     companion object {
         @Volatile
         private var workManagerInitialized = false
+        private val URL_REGEX = Regex("""https?://[^\s<>"]+""", RegexOption.IGNORE_CASE)
+
+        private fun extractSharedText(intent: Intent?): String? {
+            if (intent?.action != Intent.ACTION_SEND) return null
+            if (intent.type?.startsWith("text/") != true) return null
+            return intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()?.takeIf { it.isNotEmpty() }
+        }
     }
 
-    /** Keep the status bar transparent and let the app occupy the full display.
-     * During HTML #splash/#intro screens, keep system bars visible so WebView safe-area
-     * insets match the real status and navigation bars.
-     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractSharedText(intent)?.let { shared ->
+            pendingSharedText.value = shared
+        }
+    }
+
+    /** Keep both status and navigation bars visible with edge-to-edge transparency. */
     private fun applySystemBarAppearance() {
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
@@ -91,12 +105,7 @@ class MainActivity : FragmentActivity() {
         WindowInsetsControllerCompat(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
-            if (showingHtmlStartup) {
-                show(WindowInsetsCompat.Type.systemBars())
-            } else {
-                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                hide(WindowInsetsCompat.Type.navigationBars())
-            }
+            show(WindowInsetsCompat.Type.systemBars())
         }
     }
 
@@ -274,6 +283,9 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         applySystemBarAppearance()
+        extractSharedText(intent)?.let { shared ->
+            pendingSharedText.value = shared
+        }
 
         android.util.Log.i("A.SYRIA.Startup", "MainActivity.onCreate started on API ${Build.VERSION.SDK_INT}")
 
@@ -296,12 +308,20 @@ class MainActivity : FragmentActivity() {
             var keepPinOverlayForFlood by remember { mutableStateOf(false) }
             var startupGateUnlocked by remember { mutableStateOf(false) }
             var startupGateMessage by remember { mutableStateOf<String?>(null) }
+            var sharedUrlForScanner by remember { mutableStateOf<String?>(null) }
+            var sharedTextForChat by remember { mutableStateOf<String?>(null) }
 
             MyApplicationTheme(darkTheme = true, dynamicColor = false, uiConfig = uiConfig) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val navController = rememberNavController()
 
-                    fun triggerBiometricAuth(title: String, subtitle: String, onSuccess: () -> Unit, closeOnCancel: Boolean = false) {
+                    fun triggerBiometricAuth(
+                        title: String,
+                        subtitle: String,
+                        onSuccess: () -> Unit,
+                        closeOnCancel: Boolean = false,
+                        onNoDeviceLock: (() -> Unit)? = null
+                    ) {
                         if (isAuthInProgress || isFinishing || isDestroyed) return
 
                         val biometricAuthenticator = BiometricManager.Authenticators.BIOMETRIC_STRONG
@@ -328,6 +348,10 @@ class MainActivity : FragmentActivity() {
                         }
 
                         if (allowedAuthenticators == 0) {
+                            if (onNoDeviceLock != null) {
+                                onNoDeviceLock()
+                                return
+                            }
                             val message = if (isAr) {
                                 "هذا الجهاز لا يحتوي على بصمة مسجلة أو قفل شاشة آمن. تم إيقاف قفل التطبيق عند الفتح حتى تتمكن من استخدام A.SYRIA."
                             } else {
@@ -364,6 +388,15 @@ class MainActivity : FragmentActivity() {
                                                     if (isAr) "لم تكتمل المصادقة. أعد المحاولة." else "Authentication did not complete. Please retry."
                                                 }
                                             }
+                                        } else if (
+                                            onNoDeviceLock != null && (
+                                                code == BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL ||
+                                                code == BiometricPrompt.ERROR_NO_BIOMETRICS ||
+                                                code == BiometricPrompt.ERROR_HW_NOT_PRESENT ||
+                                                code == BiometricPrompt.ERROR_HW_UNAVAILABLE
+                                            )
+                                        ) {
+                                            onNoDeviceLock()
                                         }
                                     }
 
@@ -457,6 +490,7 @@ class MainActivity : FragmentActivity() {
                             currentRoute == "about" ||
                             currentRoute == "glossary" ||
                             currentRoute == "checklist" ||
+                            currentRoute == "posture" ||
                             currentRoute == "link_scanner" ||
                             currentRoute == "adaptive_feedback" ||
                             currentRoute == "app_lock"
@@ -466,7 +500,25 @@ class MainActivity : FragmentActivity() {
                         }
                     }
 
-                    CompositionLocalProvider(LocalAdaptiveConfig provides uiConfig) {
+                    val activeThemeKeyForSync = if (uiConfig.autoVisualTheme) {
+                        uiConfig.resolvedVisualTheme()
+                    } else {
+                        uiConfig.visualTheme
+                    }
+                    LaunchedEffect(activeThemeKeyForSync) {
+                        com.example.ui.brand.AyriaColors.selectTheme(activeThemeKeyForSync)
+                        com.example.ui.screens.V9ThemePrefs.setThemeKey(this@MainActivity, activeThemeKeyForSync)
+                    }
+                    val v9ThemeController: (String) -> Unit = { nextKey ->
+                        com.example.ui.screens.HtmlThemePrefs.setThemeKey(this@MainActivity, nextKey)
+                        com.example.ui.brand.AyriaColors.selectTheme(nextKey)
+                        vm.setAutomaticVisualTheme(false)
+                        vm.setVisualTheme(nextKey)
+                    }
+                    CompositionLocalProvider(
+                        LocalAdaptiveConfig provides uiConfig,
+                        com.example.ui.v9.LocalV9ThemeController provides v9ThemeController
+                    ) {
                         ProvideWindowAdaptiveLayout {
                         Box(modifier = Modifier.fillMaxSize()) {
                         val routeLayoutDirection = if (isAr) LayoutDirection.Rtl else LayoutDirection.Ltr
@@ -479,14 +531,14 @@ class MainActivity : FragmentActivity() {
                             popExitTransition = { ayriaPopExitTransition(routeLayoutDirection) }
                         ) {
                             composable("splash") {
-                                HtmlPreviewScreen(
+                                V9StartupScreen(
                                     startOnIntro = false,
                                     isDataLoaded = isDataLoaded,
                                     onboardingCompleted = onboardingCompleted,
                                     isArabic = isAr,
                                     onOnboardingCompleted = { vm.completeOnboarding() },
                                     onEnterDashboard = {
-                                        android.util.Log.i("A.SYRIA.Startup", "HTML startup completed; navigating to dashboard")
+                                        android.util.Log.i("A.SYRIA.Startup", "V9 startup completed; navigating to dashboard")
                                         navController.navigate("dashboard") {
                                             popUpTo("splash") { inclusive = true }
                                         }
@@ -494,7 +546,7 @@ class MainActivity : FragmentActivity() {
                                 )
                             }
                             composable("onboarding") {
-                                HtmlPreviewScreen(
+                                V9StartupScreen(
                                     startOnIntro = true,
                                     isDataLoaded = isDataLoaded,
                                     onboardingCompleted = false,
@@ -571,9 +623,9 @@ class MainActivity : FragmentActivity() {
                                 LaunchedEffect(isSettingsOpen)  { if (isSettingsOpen && activeTab != "settings") { activeTab = "settings" } }
 
                                 LaunchedEffect(activeTab, isVaultViewOpen, isPinOverlayVisible) {
-                                    val shouldShowBars = isPinOverlayVisible || (activeTab == "home" && !isVaultViewOpen)
-                                    if (showingHtmlStartup != shouldShowBars) {
-                                        showingHtmlStartup = shouldShowBars
+                                    // All V9 native Compose screens handle edge-to-edge system bar insets properly.
+                                    if (!showingHtmlStartup) {
+                                        showingHtmlStartup = true
                                         applySystemBarAppearance()
                                     }
                                 }
@@ -583,14 +635,35 @@ class MainActivity : FragmentActivity() {
                                 }
 
                                 if (!appPinEnabled || appPinUnlocked) {
+                                    val incomingShared = pendingSharedText.value
+                                    LaunchedEffect(incomingShared) {
+                                        if (!incomingShared.isNullOrBlank()) {
+                                            val matchedUrl = URL_REGEX.find(incomingShared)?.value
+                                            pendingSharedText.value = null
+                                            if (matchedUrl != null) {
+                                                sharedUrlForScanner = matchedUrl
+                                                vm.setVaultViewOpen(false)
+                                                navController.navigate("link_scanner") { launchSingleTop = true }
+                                            } else {
+                                                sharedTextForChat = incomingShared
+                                                vm.setVaultViewOpen(false)
+                                                vm.setSettingsOpen(false)
+                                                activeTab = "chat"
+                                            }
+                                        }
+                                    }
+
                                     val prayerVm: com.example.ui.viewmodel.PrayerViewModel = viewModel()
+                                    LaunchedEffect(uiConfig.is12HourFormat) {
+                                        prayerVm.setUse12HourFormat(uiConfig.is12HourFormat)
+                                    }
                                     val isHomeScreenActive = isDashboardRoute &&
                                         activeTab == "home" &&
                                         !isVaultViewOpen &&
                                         !isPinOverlayVisible
 
                                     Box(Modifier.fillMaxSize()) {
-                                        HtmlHomeScreen(
+                                        V9HomeScreen(
                                             viewModel = vm,
                                             prayerViewModel = prayerVm,
                                             onOpenTab = { tab ->
@@ -605,11 +678,29 @@ class MainActivity : FragmentActivity() {
                                                     vm.setVaultViewOpen(true)
                                                 } else {
                                                     triggerBiometricAuth(
-                                                        if (isArLocal) "فتح خزنة الملفات" else "Unlock Secure Vault",
-                                                        if (isArLocal) "أكد هويتك للوصول إلى ملفاتك المشفرة" else "Verify identity to access encrypted files",
-                                                        {
+                                                        title = if (isArLocal) "فتح خزنة الملفات" else "Unlock Secure Vault",
+                                                        subtitle = if (isArLocal) "أكد هويتك للوصول إلى ملفاتك المشفرة" else "Verify identity to access encrypted files",
+                                                        onSuccess = {
                                                             vm.setVaultAuthenticated(true)
                                                             vm.setVaultViewOpen(true)
+                                                        },
+                                                        onNoDeviceLock = {
+                                                            vm.setVaultAuthenticated(true)
+                                                            vm.setVaultViewOpen(true)
+                                                            val note = if (isArLocal) {
+                                                                if (vm.isAppPinEnabled.value) {
+                                                                    "تم فتح الخزينة (محمية برمز قفل التطبيق)."
+                                                                } else {
+                                                                    "تم فتح الخزينة بدون قفل هاتف. يُنصح بتفعيل رمز قفل التطبيق أو قفل الشاشة."
+                                                                }
+                                                            } else {
+                                                                if (vm.isAppPinEnabled.value) {
+                                                                    "Vault opened (protected by your app PIN)."
+                                                                } else {
+                                                                    "Vault opened without a device screen lock. Consider enabling App PIN or a screen lock."
+                                                                }
+                                                            }
+                                                            Toast.makeText(this@MainActivity, note, Toast.LENGTH_LONG).show()
                                                         }
                                                     )
                                                 }
@@ -621,24 +712,24 @@ class MainActivity : FragmentActivity() {
                                         )
 
                                         if (activeTab == "home" && isVaultViewOpen) {
-                                            HtmlSecureVaultScreen(
+                                            V9SecureVaultScreen(
                                                 viewModel = vm,
                                                 isArabic = isArLocal,
                                                 onClose = { vm.setVaultViewOpen(false) }
                                             )
                                         } else if (activeTab != "home") {
                                             when (activeTab) {
-                                                "academy" -> HtmlAcademyScreen(
+                                                "academy" -> V9AcademyScreen(
                                                     viewModel = vm,
                                                     onBack = { activeTab = "home"; vm.setSettingsOpen(false) },
                                                     onNavigateToGlossary = { navController.navigate("glossary") { launchSingleTop = true } },
                                                     onNavigateToChecklist = { navController.navigate("checklist") { launchSingleTop = true } }
                                                 )
-                                                "resources" -> HtmlResourcesScreen(
+                                                "resources" -> V9ResourcesScreen(
                                                     viewModel = vm,
                                                     onClose = { activeTab = "home"; vm.setSettingsOpen(false) }
                                                 )
-                                                "library" -> HtmlLibraryScreen(
+                                                "library" -> V9LibraryScreen(
                                                     viewModel = vm,
                                                     prayerViewModel = prayerVm,
                                                     onBack = {
@@ -648,14 +739,56 @@ class MainActivity : FragmentActivity() {
                                                 )
                                                 "chat" -> {
                                                     val chatVm: GeminiChatViewModel = viewModel()
-                                                    HtmlGeminiChatScreen(
+                                                    val currentApiKey by vm.customApiKey.collectAsState()
+                                                    V9GeminiChatScreen(
                                                         viewModel = chatVm,
                                                         uiConfig = uiConfig,
                                                         isArabic = isArLocal,
-                                                        onBack = { activeTab = "home"; vm.setSettingsOpen(false) }
+                                                        onBack = { activeTab = "home"; vm.setSettingsOpen(false) },
+                                                        hasApiKey = currentApiKey.isNotBlank(),
+                                                        initialDraft = sharedTextForChat,
+                                                        onConsumeInitialDraft = { sharedTextForChat = null },
+                                                        onOpenSettings = {
+                                                            activeTab = "settings"
+                                                            vm.setSettingsOpen(true)
+                                                        },
+                                                        onSaveToVault = { noteTitle, noteText ->
+                                                            fun persistNote() {
+                                                                vm.setVaultAuthenticated(true)
+                                                                lifecycleScope.launch {
+                                                                    runCatching {
+                                                                        vm.saveVaultText(noteTitle, noteText)
+                                                                    }.onSuccess {
+                                                                        val msg = if (isArLocal) {
+                                                                            "تم حفظ الرد مشفّراً في الخزينة."
+                                                                        } else {
+                                                                            "Reply encrypted & saved to Vault."
+                                                                        }
+                                                                        Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                                                                    }.onFailure {
+                                                                        val msg = if (isArLocal) {
+                                                                            "تعذّر حفظ الرد في الخزينة."
+                                                                        } else {
+                                                                            "Could not save reply to Vault."
+                                                                        }
+                                                                        Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                                                                    }
+                                                                }
+                                                            }
+                                                            if (vm.isVaultAuthenticated.value) {
+                                                                persistNote()
+                                                            } else {
+                                                                triggerBiometricAuth(
+                                                                    title = if (isArLocal) "حفظ في الخزينة" else "Save to Vault",
+                                                                    subtitle = if (isArLocal) "أكد هويتك لتشفير وحفظ هذه الملاحظة" else "Verify identity to encrypt and save this note",
+                                                                    onSuccess = ::persistNote,
+                                                                    onNoDeviceLock = ::persistNote
+                                                                )
+                                                            }
+                                                        }
                                                     )
                                                 }
-                                                "settings" -> HtmlSettingsScreen(
+                                                "settings" -> V9SettingsScreen(
                                                     viewModel = vm,
                                                     onClose = { activeTab = "home"; vm.setSettingsOpen(false) },
                                                     onOpenAbout = { navController.navigate("about") { launchSingleTop = true } },
@@ -668,31 +801,33 @@ class MainActivity : FragmentActivity() {
                                 }
                             }
                             composable("link_scanner") {
-                                HtmlLinkScannerScreen(
+                                V9LinkScannerScreen(
                                     viewModel = vm,
-                                    onBack = { navController.popBackStack() }
+                                    onBack = { navController.popBackStack() },
+                                    initialUrl = sharedUrlForScanner,
+                                    onConsumeInitialUrl = { sharedUrlForScanner = null }
                                 )
                             }
                             composable("about") {
-                                HtmlAboutScreen(
+                                V9AboutScreen(
                                     isArabic = isAr,
                                     onBack = { navController.popBackStack() }
                                 )
                             }
                             composable("glossary") {
-                                HtmlGlossaryScreen(
+                                V9GlossaryScreen(
                                     viewModel = vm,
                                     onBack = { navController.popBackStack() }
                                 )
                             }
                             composable("checklist") {
-                                HtmlChecklistScreen(
+                                V9ChecklistScreen(
                                     viewModel = vm,
                                     onBack = { navController.popBackStack() }
                                 )
                             }
                             composable("posture") {
-                                HtmlSecurityPostureScreen(
+                                V9SecurityPostureScreen(
                                     viewModel = vm,
                                     onBack = { navController.popBackStack() },
                                     onOpenAppLock = {
@@ -709,7 +844,7 @@ class MainActivity : FragmentActivity() {
                             }
                             composable("adaptive_feedback") {
                                 val isArLocal by vm.isArabic.collectAsState()
-                                HtmlFeedbackScreen(
+                                V9FeedbackScreen(
                                     viewModel = vm,
                                     isArabic = isArLocal,
                                     onBack = { navController.popBackStack() }
@@ -725,7 +860,7 @@ class MainActivity : FragmentActivity() {
 
 
                         if (isPinOverlayVisible) {
-                            HtmlPinLockScreen(
+                            V9PinLockScreen(
                                 isArabic = isAr,
                                 failedAttempts = appPinFailedAttempts,
                                 lockoutUntilMillis = appPinLockoutUntil,

@@ -114,7 +114,7 @@ dependencies {
   implementation(libs.adhan)
   implementation(libs.androidx.browser)
   implementation(libs.androidx.biometric)
-  implementation(libs.androidx.webkit)
+  // implementation(libs.androidx.webkit) // Unused after removing legacy HTML WebView screens
   testImplementation(libs.androidx.core)
   testImplementation(libs.androidx.junit)
   testImplementation(libs.junit)

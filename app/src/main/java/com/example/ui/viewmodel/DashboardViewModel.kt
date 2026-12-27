@@ -148,6 +148,11 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         return vaultFileRepository.saveText(title, text)
     }
 
+    suspend fun updateVaultText(id: String, title: String, text: String): VaultItem {
+        check(_isVaultAuthenticated.value) { "Vault authentication is required." }
+        return vaultFileRepository.updateText(id, title, text)
+    }
+
     suspend fun exportVaultFile(id: String, destination: Uri) {
         check(_isVaultAuthenticated.value) { "Vault authentication is required." }
         vaultFileRepository.exportToUri(id, destination)
@@ -156,6 +161,32 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     suspend fun deleteVaultItem(id: String) {
         check(_isVaultAuthenticated.value) { "Vault authentication is required." }
         vaultFileRepository.delete(id)
+    }
+
+    suspend fun readVaultBytes(id: String): Pair<VaultItem, ByteArray> {
+        check(_isVaultAuthenticated.value) { "Vault authentication is required." }
+        return vaultFileRepository.readDecryptedBytes(id)
+    }
+
+    suspend fun decryptVaultPdfForPreview(id: String): Pair<VaultItem, java.io.File> {
+        check(_isVaultAuthenticated.value) { "Vault authentication is required." }
+        return vaultFileRepository.decryptToTempPreviewFile(id)
+    }
+
+    suspend fun exportVaultBackup(destination: Uri, password: CharArray): Int {
+        check(_isVaultAuthenticated.value) { "Vault authentication is required." }
+        return vaultFileRepository.exportEncryptedBackup(destination, password)
+    }
+
+    suspend fun importVaultBackup(source: Uri, password: CharArray, replaceExisting: Boolean): Int {
+        check(_isVaultAuthenticated.value) { "Vault authentication is required." }
+        return vaultFileRepository.importEncryptedBackup(source, password, replaceExisting)
+    }
+
+    fun clearVaultPreviewCache() {
+        if (vaultFileRepositoryDelegate.isInitialized()) {
+            vaultFileRepository.clearPreviewCache()
+        }
     }
 
     val savedIdeas: StateFlow<List<InventorIdea>> by lazy {
@@ -208,7 +239,10 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                 }
             }
         }
-        if (!open) _isVaultAuthenticated.value = false
+        if (!open) {
+            _isVaultAuthenticated.value = false
+            clearVaultPreviewCache()
+        }
     }
     fun setSettingsAuthenticated(auth: Boolean) { _isSettingsAuthenticated.value = auth }
 
@@ -1054,6 +1088,7 @@ Every scenario you produce MUST be on a COMPLETELY DIFFERENT situation, attack v
     }
 
     override fun onCleared() {
+        clearVaultPreviewCache()
         if (deviceTelemetryDelegate.isInitialized()) {
             deviceTelemetry.close()
         }
