@@ -31,9 +31,9 @@ fun AppPinSettingsScreen(
 
     val pinHtmlMode = when (mode) {
         "verify_change" -> V9PinMode.VERIFY_CURRENT_CHANGE
-        "verify_disable" -> HtmlPinMode.VERIFY_CURRENT_DISABLE
-        "create" -> HtmlPinMode.SETUP_CREATE
-        "confirm" -> HtmlPinMode.SETUP_CONFIRM
+        "verify_disable" -> V9PinMode.VERIFY_CURRENT_DISABLE
+        "create" -> V9PinMode.SETUP_CREATE
+        "confirm" -> V9PinMode.SETUP_CONFIRM
         else -> null
     }
     if (pinHtmlMode != null) {
@@ -49,7 +49,7 @@ fun AppPinSettingsScreen(
                 mode = if (isEnabled && hasPin) "overview" else "disabled"
             },
             onCompleted = {
-                mode = if (pinHtmlMode == HtmlPinMode.VERIFY_CURRENT_DISABLE) "disabled" else "overview"
+                mode = if (pinHtmlMode == V9PinMode.VERIFY_CURRENT_DISABLE) "disabled" else "overview"
             }
         )
         return
