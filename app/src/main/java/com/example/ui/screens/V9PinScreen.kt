@@ -124,7 +124,7 @@ fun V9PinLockScreen(
  */
 @Composable
 fun V9PinEntryScreen(
-    initialMode: HtmlPinMode,
+    initialMode: V9PinMode,
     isArabic: Boolean,
     failedAttempts: Int,
     lockoutUntilMillis: Long,
@@ -159,7 +159,7 @@ fun V9PinEntryScreen(
 @Composable
 private fun V9PinScreenContent(
     modeKey: Any,
-    initialMode: HtmlPinMode,
+    initialMode: V9PinMode,
     isArabic: Boolean,
     failedAttempts: Int,
     lockoutUntilMillis: Long,
@@ -209,7 +209,7 @@ private fun V9PinScreenContent(
         if (themeController != null) {
             themeController(nextKey)
         } else {
-            HtmlThemePrefs.setThemeKey(context, nextKey)
+            V9ThemePrefs.setThemeKey(context, nextKey)
             AyriaColors.selectTheme(nextKey)
         }
     }
@@ -236,7 +236,7 @@ private fun V9PinScreenContent(
         }
     }
 
-    val cooldownSeconds = if (currentMode == HtmlPinMode.LOCK) {
+    val cooldownSeconds = if (currentMode == V9PinMode.LOCK) {
         computeCooldownSeconds(lockoutUntilMillis, nowMillis)
     } else {
         0
@@ -265,7 +265,7 @@ private fun V9PinScreenContent(
         val candidate = String(pinBuffer, 0, V9_PIN_LENGTH)
         clearEntryBuffer()
         when (val mode = currentMode) {
-            HtmlPinMode.LOCK -> {
+            V9PinMode.LOCK -> {
                 isBusy = true
                 transientMessage = null
                 onVerifyCurrent(candidate) { valid ->
@@ -280,7 +280,7 @@ private fun V9PinScreenContent(
                     }
                 }
             }
-            HtmlPinMode.VERIFY_CURRENT_CHANGE -> {
+            V9PinMode.VERIFY_CURRENT_CHANGE -> {
                 isBusy = true
                 transientMessage = null
                 onVerifyCurrent(candidate) { valid ->
@@ -288,7 +288,7 @@ private fun V9PinScreenContent(
                     if (valid) {
                         clearFirstEntryBuffer()
                         transientMessage = null
-                        currentMode = HtmlPinMode.SETUP_CREATE
+                        currentMode = V9PinMode.SETUP_CREATE
                     } else {
                         transientMessage = if (isArabic) {
                             "الرمز غير صحيح أو مهلة الانتظار فعّالة."
@@ -298,7 +298,7 @@ private fun V9PinScreenContent(
                     }
                 }
             }
-            HtmlPinMode.VERIFY_CURRENT_DISABLE -> {
+            V9PinMode.VERIFY_CURRENT_DISABLE -> {
                 isBusy = true
                 transientMessage = null
                 onVerifyCurrent(candidate) { valid ->
@@ -330,18 +330,18 @@ private fun V9PinScreenContent(
                     }
                 }
             }
-            HtmlPinMode.RECOVERY_CREATE,
-            HtmlPinMode.SETUP_CREATE -> {
+            V9PinMode.RECOVERY_CREATE,
+            V9PinMode.SETUP_CREATE -> {
                 candidate.toCharArray().copyInto(firstEntryBuffer)
                 transientMessage = null
-                currentMode = if (mode == HtmlPinMode.RECOVERY_CREATE) {
-                    HtmlPinMode.RECOVERY_CONFIRM
+                currentMode = if (mode == V9PinMode.RECOVERY_CREATE) {
+                    V9PinMode.RECOVERY_CONFIRM
                 } else {
-                    HtmlPinMode.SETUP_CONFIRM
+                    V9PinMode.SETUP_CONFIRM
                 }
             }
-            HtmlPinMode.RECOVERY_CONFIRM,
-            HtmlPinMode.SETUP_CONFIRM -> {
+            V9PinMode.RECOVERY_CONFIRM,
+            V9PinMode.SETUP_CONFIRM -> {
                 val firstBytes = String(firstEntryBuffer, 0, V9_PIN_LENGTH).toByteArray(Charsets.UTF_8)
                 val secondBytes = candidate.toByteArray(Charsets.UTF_8)
                 val matches = try {
@@ -357,10 +357,10 @@ private fun V9PinScreenContent(
                     } else {
                         "PINs do not match. Start again."
                     }
-                    currentMode = if (mode == HtmlPinMode.RECOVERY_CONFIRM) {
-                        HtmlPinMode.RECOVERY_CREATE
+                    currentMode = if (mode == V9PinMode.RECOVERY_CONFIRM) {
+                        V9PinMode.RECOVERY_CREATE
                     } else {
-                        HtmlPinMode.SETUP_CREATE
+                        V9PinMode.SETUP_CREATE
                     }
                 } else {
                     isBusy = true
@@ -377,10 +377,10 @@ private fun V9PinScreenContent(
                             } else {
                                 "Could not save PIN securely. Retry."
                             }
-                            currentMode = if (mode == HtmlPinMode.RECOVERY_CONFIRM) {
-                                HtmlPinMode.RECOVERY_CREATE
+                            currentMode = if (mode == V9PinMode.RECOVERY_CONFIRM) {
+                                V9PinMode.RECOVERY_CREATE
                             } else {
-                                HtmlPinMode.SETUP_CREATE
+                                V9PinMode.SETUP_CREATE
                             }
                         }
                     }
@@ -399,7 +399,7 @@ private fun V9PinScreenContent(
                 transientMessage = onBiometricTap()
             }
             "del" -> {
-                if (currentMode == HtmlPinMode.LOCK && cooldownSeconds > 0) return
+                if (currentMode == V9PinMode.LOCK && cooldownSeconds > 0) return
                 if (digitCount > 0) {
                     digitCount -= 1
                     pinBuffer[digitCount] = '\u0000'
@@ -407,7 +407,7 @@ private fun V9PinScreenContent(
                 transientMessage = null
             }
             else -> {
-                if (currentMode == HtmlPinMode.LOCK && cooldownSeconds > 0) return
+                if (currentMode == V9PinMode.LOCK && cooldownSeconds > 0) return
                 if (digitCount < V9_PIN_LENGTH) {
                     transientMessage = null
                     pinBuffer[digitCount] = sanitized[0]
@@ -422,7 +422,7 @@ private fun V9PinScreenContent(
 
     val title = buildPinTitle(currentMode, isArabic)
     val subtitle = if (
-        currentMode == HtmlPinMode.LOCK &&
+        currentMode == V9PinMode.LOCK &&
         digitCount == 0 &&
         failedAttempts == 0 &&
         cooldownSeconds == 0 &&
@@ -557,7 +557,7 @@ private fun V9PinScreenContent(
                                             key = key,
                                             isArabic = isArabic,
                                             enabled = !isBusy && !unlockAnimating &&
-                                                !(key != "touch" && currentMode == HtmlPinMode.LOCK && cooldownSeconds > 0),
+                                                !(key != "touch" && currentMode == V9PinMode.LOCK && cooldownSeconds > 0),
                                             onPress = { handleKeyPress(key) },
                                             modifier = Modifier.weight(1f)
                                         )
