@@ -510,7 +510,7 @@ class MainActivity : FragmentActivity() {
                         com.example.ui.screens.V9ThemePrefs.setThemeKey(this@MainActivity, activeThemeKeyForSync)
                     }
                     val v9ThemeController: (String) -> Unit = { nextKey ->
-                        com.example.ui.screens.HtmlThemePrefs.setThemeKey(this@MainActivity, nextKey)
+                        com.example.ui.screens.V9ThemePrefs.setThemeKey(this@MainActivity, nextKey)
                         com.example.ui.brand.AyriaColors.selectTheme(nextKey)
                         vm.setAutomaticVisualTheme(false)
                         vm.setVisualTheme(nextKey)
