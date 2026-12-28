@@ -88,11 +88,12 @@ fun V9SecurityPostureScreen(
     }
 
     val activeBadge = if (isArabic) "مفعّل" else "Active"
-    val missingBadge = if (isArabic) "يتطلب إجراء" else "Fix available"
+    val missingBadge = if (isArabic) "مطلوب" else "Recommended"
+    val optionalBadge = if (isArabic) "اختياري" else "Optional"
 
     V9PageScaffold(
-        title = if (isArabic) "فحص الأمان المحلي" else "Local Security Posture",
-        subtitle = if (isArabic) "اضغط على أي بند لإصلاحه مباشرة" else "Tap any item for quick action",
+        title = if (isArabic) "حالة حماية هاتفك" else "Device Protection",
+        subtitle = if (isArabic) "اضغط على أي بند لتعديله مباشرة" else "Tap any item to adjust it",
         isArabic = isArabic,
         onBack = onBack,
         testTag = "v9_security_posture_screen",
@@ -109,7 +110,7 @@ fun V9SecurityPostureScreen(
         }
         item(key = "posture_section") {
             V9SectionLabel(
-                text = if (isArabic) "تفاصيل البنود المحلية الأربعة" else "4 Local Security Checks"
+                text = if (isArabic) "حالة الحماية الأساسية" else "Core Protection"
             )
         }
         item(key = "posture_device_lock") {
@@ -156,18 +157,23 @@ fun V9SecurityPostureScreen(
                 modifier = Modifier.testTag("v9_posture_app_lock")
             )
         }
+        item(key = "posture_optional_section") {
+            V9SectionLabel(
+                text = if (isArabic) "الاتصال والميزات الاختيارية (لا تؤثر على التقييم)" else "Connectivity & Optional Features"
+            )
+        }
         item(key = "posture_network") {
             V9PageRowCard(
-                icon = if (hasInternet) V9IconType.NETWORK else V9IconType.ALERT,
-                title = if (isArabic) "اتصال شبكة مُتحقَّق منه" else "Validated Network Connection",
+                icon = if (hasInternet) V9IconType.NETWORK else V9IconType.INFO,
+                title = if (isArabic) "حالة الاتصال بالإنترنت" else "Internet Connection",
                 subtitle = if (hasInternet) {
-                    if (isArabic) "متصل ($connectionType) · اضغط لفتح إعدادات الشبكة"
-                    else "Connected ($connectionType) · tap to open network settings"
+                    if (isArabic) "الاتصال يعمل بشكل سليم ($connectionType) · اضغط لإعدادات الشبكة"
+                    else "Connected ($connectionType) · tap for network settings"
                 } else {
-                    if (isArabic) "لا يوجد اتصال شبكة مُتحقَّق منه · اضغط لفتح إعدادات الواي فاي والشبكة"
-                    else "No validated internet connection · tap to open Wi-Fi & network settings"
+                    if (isArabic) "لا يوجد اتصال حالياً (كل أدوات الفحص المحلي تعمل دونه)"
+                    else "Offline (all local checks continue working without internet)"
                 },
-                badge = if (hasInternet) activeBadge else missingBadge,
+                badge = if (hasInternet) activeBadge else optionalBadge,
                 isChecked = hasInternet,
                 onClick = {
                     val primary = Intent(Settings.ACTION_WIRELESS_SETTINGS)
@@ -186,16 +192,16 @@ fun V9SecurityPostureScreen(
         item(key = "posture_api_key") {
             val modelPart = geminiStatus.selectedModelId?.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
             V9PageRowCard(
-                icon = if (apiKeyConfigured) V9IconType.KEY else V9IconType.ALERT,
-                title = if (isArabic) "مفتاح Gemini API" else "Gemini API Key",
+                icon = if (apiKeyConfigured) V9IconType.KEY else V9IconType.INFO,
+                title = if (isArabic) "مفتاح المساعد الذكي (اختياري)" else "Smart Assistant Key (Optional)",
                 subtitle = if (apiKeyConfigured) {
-                    if (isArabic) "$apiKeyStatus$modelPart · اضغط للاختبار أو التحديث في الإعدادات"
-                    else "$apiKeyStatus$modelPart · tap to re-test or update in Settings"
+                    if (isArabic) "$apiKeyStatus$modelPart · متصل (Gemini API)"
+                    else "$apiKeyStatus$modelPart · configured (Gemini API)"
                 } else {
-                    if (isArabic) "غير مُعدّ · اضغط لإضافة والتحقق من مفتاح Gemini في الإعدادات"
-                    else "Not configured · tap to verify and add your Gemini key in Settings"
+                    if (isArabic) "غير مضاف · يُطلب فقط للمحادثة الذكية وتحليل الروابط المتقدم"
+                    else "Not added · only needed for optional AI chat and link review"
                 },
-                badge = if (apiKeyConfigured) activeBadge else missingBadge,
+                badge = if (apiKeyConfigured) activeBadge else optionalBadge,
                 isChecked = apiKeyConfigured,
                 onClick = onOpenSettings,
                 modifier = Modifier.testTag("v9_posture_api_key")

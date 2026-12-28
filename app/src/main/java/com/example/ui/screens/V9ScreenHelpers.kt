@@ -156,31 +156,32 @@ internal fun evaluateLocalSecurityPosture(
     lastCheckEpochMs: Long,
     isArabic: Boolean
 ): LocalSecurityPosture {
+    // Score reflects only core on-device protection; internet & optional AI key do not lower security.
     val passed = listOf(
         deviceScreenLockSecure,
-        appPinEnabled,
-        networkValidated,
-        apiKeyConfigured
+        appPinEnabled
     ).count { it }
-    val total = 4
+    val total = 2
     val percent = (passed * 100) / total
     val timeLabel = if (lastCheckEpochMs > 0L) {
         val formatted = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(lastCheckEpochMs))
-        if (isArabic) "آخر تحقق: $formatted" else "Last check: $formatted"
+        if (isArabic) "آخر فحص: $formatted" else "Last check: $formatted"
     } else {
-        if (isArabic) "لم يُجرَ تحقق بعد" else "Not checked yet"
+        if (isArabic) "لم يُفحص بعد" else "Not checked yet"
     }
-    val title = if (isArabic) "$passed من $total بنود مفعّلة" else "$passed of $total active"
+    val title = when (passed) {
+        total -> if (isArabic) "الحماية الأساسية مفعّلة بالكامل" else "Core protection active"
+        1 -> if (isArabic) "خطوة واحدة لإكمال الحماية" else "1 step left for full protection"
+        else -> if (isArabic) "فعّل قفل الهاتف والتطبيق" else "Enable phone & app lock"
+    }
     val missing = buildList {
         if (!deviceScreenLockSecure) add(if (isArabic) "قفل الهاتف" else "phone lock")
         if (!appPinEnabled) add(if (isArabic) "قفل التطبيق" else "app PIN")
-        if (!networkValidated) add(if (isArabic) "شبكة مُتحققة" else "validated network")
-        if (!apiKeyConfigured) add(if (isArabic) "مفتاح Gemini" else "Gemini key")
     }
     val summary = if (missing.isEmpty()) {
-        if (isArabic) "جميع البنود المحلية الأربعة مفعّلة" else "All 4 local checks active"
+        if (isArabic) "قفل الهاتف وقفل التطبيق مفعّلان" else "Phone lock and app PIN are active"
     } else {
-        if (isArabic) "غير مفعّل: ${missing.joinToString("، ")}" else "Inactive: ${missing.joinToString(", ")}"
+        if (isArabic) "يُنصح بتفعيل: ${missing.joinToString("، ")}" else "Recommended: ${missing.joinToString(", ")}"
     }
     return LocalSecurityPosture(
         passedCount = passed,

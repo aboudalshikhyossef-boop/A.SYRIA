@@ -21,9 +21,11 @@ import android.util.Log
 import android.view.accessibility.AccessibilityManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
- * 100% local, on-device Privacy Radar scanner ("رادار الخصوصية المحلي").
+ * 100% local, on-device phone privacy check ("فحص هاتفك").
  *
  * Strictly zero network calls: never uploads app lists, permissions, or telemetry.
  * Never requests READ_SMS, BIND_ACCESSIBILITY_SERVICE, or REQUEST_INSTALL_PACKAGES.
@@ -32,20 +34,95 @@ enum class PrivacyRiskTag(
     val id: String,
     val labelAr: String,
     val labelEn: String,
+    val reasonAr: String,
+    val reasonEn: String,
     val weight: Int,
     val isHighRisk: Boolean
 ) {
-    ACCESSIBILITY("accessibility", "إمكانية الوصول", "Accessibility", 5, true),
-    SMS("sms", "الرسائل النصية", "SMS", 5, true),
-    OVERLAY("overlay", "الظهور فوق التطبيقات", "Overlay", 4, true),
-    SIDELOADED("sideloaded", "من خارج المتجر", "Outside Play", 4, true),
-    LOCATION_BG("location_bg", "الموقع بالخلفية", "Background location", 4, true),
-    LOCATION_FINE("location_fine", "الموقع الدقيق", "Fine location", 2, false),
-    MICROPHONE("microphone", "الميكروفون", "Microphone", 3, false),
-    CAMERA("camera", "الكاميرا", "Camera", 3, false),
-    CONTACTS("contacts", "جهات الاتصال", "Contacts", 2, false);
+    ACCESSIBILITY(
+        id = "accessibility",
+        labelAr = "التحكم بالشاشة (إمكانية الوصول)",
+        labelEn = "Screen control (Accessibility)",
+        reasonAr = "يستطيع قراءة ما يظهر على الشاشة والنقر نيابةً عنك؛ لا تمنحه إلا لتطبيق تثق به تماماً.",
+        reasonEn = "Can read screen content and tap on your behalf; allow only for apps you fully trust.",
+        weight = 5,
+        isHighRisk = true
+    ),
+    SMS(
+        id = "sms",
+        labelAr = "الرسائل النصية",
+        labelEn = "SMS",
+        reasonAr = "قد يطّلع على رسائلك بما فيها رموز التحقق البنكية ورسائل الدخول.",
+        reasonEn = "May read your text messages, including login and banking verification codes.",
+        weight = 5,
+        isHighRisk = true
+    ),
+    OVERLAY(
+        id = "overlay",
+        labelAr = "الظهور فوق التطبيقات",
+        labelEn = "Overlay",
+        reasonAr = "يمكنه عرض نوافذ فوق تطبيقات أخرى، ما قد يُستغل أحياناً لخداعك بشاشات مزيفة.",
+        reasonEn = "Can display windows on top of other apps, which can be abused for fake prompts.",
+        weight = 4,
+        isHighRisk = true
+    ),
+    SIDELOADED(
+        id = "sideloaded",
+        labelAr = "مثبّت من خارج متجر Google Play",
+        labelEn = "Outside Google Play",
+        reasonAr = "لم يمرّ بفحوصات الأمان المعتادة في المتجر الرسمي؛ تأكد أنك حمّلته من مصدر موثوق.",
+        reasonEn = "Not installed through Play Store security checks; make sure its source is trustworthy.",
+        weight = 4,
+        isHighRisk = true
+    ),
+    LOCATION_BG(
+        id = "location_bg",
+        labelAr = "الموقع بالخلفية",
+        labelEn = "Background location",
+        reasonAr = "يستطيع معرفة مكانك حتى عندما لا تستخدم التطبيق.",
+        reasonEn = "Can track your location even when the app is closed.",
+        weight = 4,
+        isHighRisk = true
+    ),
+    LOCATION_FINE(
+        id = "location_fine",
+        labelAr = "الموقع الدقيق",
+        labelEn = "Fine location",
+        reasonAr = "يحدد موقعك بدقة أثناء استخدام التطبيق؛ راجع إن كان يحتاج ذلك فعلاً.",
+        reasonEn = "Reads your precise location while in use; check if the app truly needs it.",
+        weight = 2,
+        isHighRisk = false
+    ),
+    MICROPHONE(
+        id = "microphone",
+        labelAr = "الميكروفون",
+        labelEn = "Microphone",
+        reasonAr = "يسمح للتطبيق بتسجيل الصوت عند استخدامه أو أثناء المكالمات.",
+        reasonEn = "Allows the app to record audio when used.",
+        weight = 3,
+        isHighRisk = false
+    ),
+    CAMERA(
+        id = "camera",
+        labelAr = "الكاميرا",
+        labelEn = "Camera",
+        reasonAr = "يسمح بالتقاط الصور أو الفيديو؛ يُفضّل قصره على «أثناء الاستخدام فقط».",
+        reasonEn = "Allows capturing photos or video; keep it limited to while using the app.",
+        weight = 3,
+        isHighRisk = false
+    ),
+    CONTACTS(
+        id = "contacts",
+        labelAr = "جهات الاتصال",
+        labelEn = "Contacts",
+        reasonAr = "يستطيع قراءة أسماء وأرقام الأشخاص المحفوظين على هاتفك.",
+        reasonEn = "Can read the names and phone numbers saved on your device.",
+        weight = 2,
+        isHighRisk = false
+    );
 
     fun label(isArabic: Boolean): String = if (isArabic) labelAr else labelEn
+    fun reason(isArabic: Boolean): String = if (isArabic) reasonAr else reasonEn
 }
 
 enum class HygieneSeverity {
@@ -89,6 +166,26 @@ data class PrivacyRadarReport(
 
     val isProtected: Boolean = totalAttentionNotes == 0
 
+    /**
+     * Returns a recalculated view of this report excluding apps marked trusted by the user.
+     * Lets users silence false positives immediately without triggering a full device rescan.
+     */
+    fun excludingTrusted(trustedPackages: Set<String>): PrivacyRadarReport {
+        if (trustedPackages.isEmpty()) return this
+        val remaining = flaggedApps.filterNot { it.packageName in trustedPackages }
+        if (remaining.size == flaggedApps.size) return this
+        val recomputedCounts = linkedMapOf<PrivacyRiskTag, Int>()
+        remaining.forEach { app ->
+            app.tags.forEach { tag ->
+                recomputedCounts[tag] = (recomputedCounts[tag] ?: 0) + 1
+            }
+        }
+        return copy(
+            flaggedApps = remaining,
+            countsByTag = recomputedCounts
+        )
+    }
+
     fun verdictTitle(isArabic: Boolean): String = when {
         totalAttentionNotes == 0 -> if (isArabic) "هاتفك محمي" else "Your phone looks protected"
         totalAttentionNotes == 1 -> if (isArabic) "توجد ملاحظة واحدة تستحق المراجعة" else "1 note worth reviewing"
@@ -110,6 +207,8 @@ object PrivacyRadarPrefs {
     private const val PREFS_NAME = "privacy_radar_prefs"
     private const val KEY_DISCLOSURE_ACCEPTED = "disclosure_accepted_v1"
     private const val KEY_LAST_SCAN_MS = "last_scan_epoch_ms"
+    private const val KEY_LAST_REPORT_JSON = "last_report_json_v1"
+    private const val KEY_TRUSTED_PACKAGES = "trusted_packages_v1"
 
     fun hasAcceptedDisclosure(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -122,6 +221,10 @@ object PrivacyRadarPrefs {
             .apply()
     }
 
+    fun resetDisclosure(context: Context) {
+        setDisclosureAccepted(context, false)
+    }
+
     fun getLastScanEpochMs(context: Context): Long =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getLong(KEY_LAST_SCAN_MS, 0L)
@@ -131,6 +234,144 @@ object PrivacyRadarPrefs {
             .edit()
             .putLong(KEY_LAST_SCAN_MS, epochMs)
             .apply()
+    }
+
+    fun getTrustedPackages(context: Context): Set<String> =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getStringSet(KEY_TRUSTED_PACKAGES, emptySet())
+            ?.toSet()
+            ?: emptySet()
+
+    fun setPackageTrusted(context: Context, packageName: String, trusted: Boolean): Set<String> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val updated = prefs.getStringSet(KEY_TRUSTED_PACKAGES, emptySet())?.toMutableSet() ?: mutableSetOf()
+        if (trusted) updated.add(packageName) else updated.remove(packageName)
+        prefs.edit().putStringSet(KEY_TRUSTED_PACKAGES, updated).apply()
+        return updated.toSet()
+    }
+
+    fun clearTrustedPackages(context: Context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .remove(KEY_TRUSTED_PACKAGES)
+            .apply()
+    }
+
+    fun clearScanHistory(context: Context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .remove(KEY_LAST_REPORT_JSON)
+            .putLong(KEY_LAST_SCAN_MS, 0L)
+            .apply()
+    }
+
+    fun saveLastReport(context: Context, report: PrivacyRadarReport) {
+        val json = runCatching {
+            val root = JSONObject().apply {
+                put("scannedAtEpochMs", report.scannedAtEpochMs)
+                put("totalUserAppsScanned", report.totalUserAppsScanned)
+                put("countsByTag", JSONObject().apply {
+                    report.countsByTag.forEach { (tag, count) -> put(tag.id, count) }
+                })
+                put("flaggedApps", JSONArray().apply {
+                    report.flaggedApps.forEach { app ->
+                        put(JSONObject().apply {
+                            put("packageName", app.packageName)
+                            put("appLabel", app.appLabel)
+                            put("installerSource", app.installerSource ?: JSONObject.NULL)
+                            put("isSideloaded", app.isSideloaded)
+                            put("tags", JSONArray().apply {
+                                app.tags.forEach { put(it.id) }
+                            })
+                        })
+                    }
+                })
+                put("hygieneChecks", JSONArray().apply {
+                    report.hygieneChecks.forEach { check ->
+                        put(JSONObject().apply {
+                            put("id", check.id)
+                            put("title", check.title)
+                            put("detail", check.detail)
+                            put("severity", check.severity.name)
+                        })
+                    }
+                })
+            }
+            root.toString()
+        }.getOrNull() ?: return
+
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(KEY_LAST_SCAN_MS, report.scannedAtEpochMs)
+            .putString(KEY_LAST_REPORT_JSON, json)
+            .apply()
+    }
+
+    fun loadLastReport(context: Context): PrivacyRadarReport? {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_LAST_REPORT_JSON, null) ?: return null
+        return runCatching {
+            val root = JSONObject(raw)
+            val tagsById = PrivacyRiskTag.entries.associateBy { it.id }
+            val countsJson = root.optJSONObject("countsByTag")
+            val countsByTag = linkedMapOf<PrivacyRiskTag, Int>()
+            if (countsJson != null) {
+                countsJson.keys().forEach { key ->
+                    val tag = tagsById[key] ?: return@forEach
+                    countsByTag[tag] = countsJson.optInt(key, 0)
+                }
+            }
+            val appsArr = root.optJSONArray("flaggedApps") ?: JSONArray()
+            val flaggedApps = buildList {
+                for (i in 0 until appsArr.length()) {
+                    val obj = appsArr.optJSONObject(i) ?: continue
+                    val pkg = obj.optString("packageName").takeIf { it.isNotBlank() } ?: continue
+                    val label = obj.optString("appLabel").ifBlank { pkg }
+                    val installer = if (obj.isNull("installerSource")) null else obj.optString("installerSource")
+                    val tagsArr = obj.optJSONArray("tags") ?: JSONArray()
+                    val tags = buildList {
+                        for (j in 0 until tagsArr.length()) {
+                            tagsById[tagsArr.optString(j)]?.let(::add)
+                        }
+                    }.sortedByDescending { it.weight }
+                    if (tags.isNotEmpty()) {
+                        add(
+                            FlaggedApp(
+                                packageName = pkg,
+                                appLabel = label,
+                                installerSource = installer,
+                                isSideloaded = obj.optBoolean("isSideloaded", false),
+                                tags = tags
+                            )
+                        )
+                    }
+                }
+            }
+            val checksArr = root.optJSONArray("hygieneChecks") ?: JSONArray()
+            val hygieneChecks = buildList {
+                for (i in 0 until checksArr.length()) {
+                    val obj = checksArr.optJSONObject(i) ?: continue
+                    val severityName = obj.optString("severity", HygieneSeverity.INFO.name)
+                    val severity = runCatching { HygieneSeverity.valueOf(severityName) }
+                        .getOrDefault(HygieneSeverity.INFO)
+                    add(
+                        HygieneCheck(
+                            id = obj.optString("id"),
+                            title = obj.optString("title"),
+                            detail = obj.optString("detail"),
+                            severity = severity
+                        )
+                    )
+                }
+            }
+            PrivacyRadarReport(
+                scannedAtEpochMs = root.optLong("scannedAtEpochMs", 0L),
+                totalUserAppsScanned = root.optInt("totalUserAppsScanned", 0),
+                flaggedApps = flaggedApps,
+                countsByTag = countsByTag,
+                hygieneChecks = hygieneChecks
+            )
+        }.getOrNull()
     }
 }
 
@@ -241,15 +482,15 @@ object LocalPrivacyRadar {
 
         val hygieneChecks = buildHygieneChecks(appContext, isArabic)
         val now = System.currentTimeMillis()
-        PrivacyRadarPrefs.setLastScanEpochMs(appContext, now)
-
-        PrivacyRadarReport(
+        val report = PrivacyRadarReport(
             scannedAtEpochMs = now,
             totalUserAppsScanned = totalUserAppsScanned,
             flaggedApps = sortedApps,
             countsByTag = countsByTag,
             hygieneChecks = hygieneChecks
         )
+        PrivacyRadarPrefs.saveLastReport(appContext, report)
+        report
     }
 
     private fun loadInstalledPackages(pm: PackageManager): List<PackageInfo> = try {
@@ -398,24 +639,24 @@ object LocalPrivacyRadar {
             if (privateDnsActive) {
                 HygieneCheck(
                     id = "private_dns",
-                    title = if (isArabic) "DNS الخاص مفعّل" else "Private DNS active",
+                    title = if (isArabic) "حماية أسماء المواقع (DNS الخاص) مفعّلة" else "Private DNS active",
                     detail = if (!privateDnsHost.isNullOrBlank()) {
-                        if (isArabic) "يستخدم خادم مشفّر: $privateDnsHost"
+                        if (isArabic) "متصل بخادم مشفّر: $privateDnsHost"
                         else "Using encrypted host: $privateDnsHost"
                     } else {
-                        if (isArabic) "يتم تشفير استعلامات النطاق تلقائياً."
-                        else "DNS queries are encrypted automatically."
+                        if (isArabic) "عناوين المواقع التي تزورها محمية بالتشفير."
+                        else "Site lookups are encrypted automatically."
                     },
                     severity = HygieneSeverity.OK
                 )
             } else {
                 HygieneCheck(
                     id = "private_dns",
-                    title = if (isArabic) "DNS الخاص غير مفعّل" else "Private DNS inactive",
+                    title = if (isArabic) "حماية أسماء المواقع (DNS الخاص) غير مفعّلة" else "Private DNS inactive",
                     detail = if (isArabic) {
-                        "تفعيله من إعدادات الشبكة يرفع خصوصية التصفح."
+                        "تفعيلها من إعدادات الشبكة يزيد خصوصيتك أثناء التصفح."
                     } else {
-                        "Enabling Private DNS adds transport privacy."
+                        "Enabling Private DNS adds browsing privacy."
                     },
                     severity = HygieneSeverity.INFO
                 )
@@ -438,9 +679,9 @@ object LocalPrivacyRadar {
             when {
                 adbEnabled -> HygieneCheck(
                     id = "usb_debug",
-                    title = if (isArabic) "تصحيح USB مفعّل" else "USB debugging enabled",
+                    title = if (isArabic) "وضع المطوّر السلكي (USB Debugging) مفعّل" else "USB debugging enabled",
                     detail = if (isArabic) {
-                        "يُنصح بإيقافه إذا لم تكن مطوّراً لحماية الجهاز عند التوصيل."
+                        "يُنصح بإيقافه إن لم تكن تحتاجه لحماية هاتفك عند توصيله بكابل."
                     } else {
                         "Turn it off when not developing to harden USB access."
                     },
@@ -450,7 +691,7 @@ object LocalPrivacyRadar {
                     id = "usb_debug",
                     title = if (isArabic) "خيارات المطوّر مفعّلة" else "Developer options enabled",
                     detail = if (isArabic) {
-                        "تصحيح USB متوقف، لكن خيارات المطوّر لا تزال مفتوحة."
+                        "الاتصال السلكي متوقف، لكن خيارات المطوّر لا تزال مفتوحة."
                     } else {
                         "USB debugging is off, though developer options remain on."
                     },
@@ -458,9 +699,9 @@ object LocalPrivacyRadar {
                 )
                 else -> HygieneCheck(
                     id = "usb_debug",
-                    title = if (isArabic) "تصحيح USB متوقف" else "USB debugging off",
+                    title = if (isArabic) "وضع المطوّر السلكي متوقف" else "USB debugging off",
                     detail = if (isArabic) {
-                        "إعدادات الحماية من الوصول السلكي سليمة."
+                        "هاتفك محمي من أوامر الوصول السلكي غير المصرّح بها."
                     } else {
                         "USB debugging and developer options are off."
                     },
@@ -559,11 +800,11 @@ object LocalPrivacyRadar {
                 else -> "$subject تظهر فوق التطبيقات"
             }
             PrivacyRiskTag.ACCESSIBILITY -> when (count) {
-                1 -> "تطبيق واحد مفعّل له إمكانية الوصول"
-                2 -> "تطبيقان مفعّل لهما إمكانية الوصول"
-                else -> "$subject مفعّل لها إمكانية الوصول"
+                1 -> "تطبيق واحد يستطيع التحكم بالشاشة"
+                2 -> "تطبيقان يستطيعان التحكم بالشاشة"
+                else -> "$subject تستطيع التحكم بالشاشة"
             }
-            PrivacyRiskTag.SIDELOADED -> "$subject من خارج المتجر"
+            PrivacyRiskTag.SIDELOADED -> "$subject من خارج متجر Google Play"
         }
     }
 

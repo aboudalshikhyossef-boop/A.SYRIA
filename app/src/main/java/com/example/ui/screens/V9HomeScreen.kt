@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import android.app.KeyguardManager
 import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -179,11 +181,23 @@ fun V9HomeScreen(
     var isScanning by remember { mutableStateOf(false) }
     var toastMessage by remember { mutableStateOf<String?>(null) }
 
-    // 100% local Privacy Radar state
+    // 100% local phone privacy check state
     var showDisclosure by remember { mutableStateOf(false) }
-    var radarReport by remember { mutableStateOf<PrivacyRadarReport?>(null) }
+    var radarReport by remember(context) {
+        mutableStateOf(
+            if (PrivacyRadarPrefs.hasAcceptedDisclosure(context)) {
+                PrivacyRadarPrefs.loadLastReport(context)
+            } else {
+                null
+            }
+        )
+    }
     var selectedRadarTag by remember { mutableStateOf<PrivacyRiskTag?>(null) }
     var showAllFlaggedApps by remember { mutableStateOf(false) }
+    var trustedPackages by remember(context) {
+        mutableStateOf(PrivacyRadarPrefs.getTrustedPackages(context))
+    }
+    var showTrustedApps by remember { mutableStateOf(false) }
     var lastRadarScanMs by remember(context) {
         mutableLongStateOf(PrivacyRadarPrefs.getLastScanEpochMs(context))
     }
@@ -204,6 +218,13 @@ fun V9HomeScreen(
             if (event == Lifecycle.Event.ON_RESUME) {
                 deviceSecure = isDeviceSecureNow()
                 lastCheckMs = homePrefs.getLong(V9_KEY_LAST_CHECK_MS, lastCheckMs)
+                trustedPackages = PrivacyRadarPrefs.getTrustedPackages(context)
+                lastRadarScanMs = PrivacyRadarPrefs.getLastScanEpochMs(context)
+                radarReport = if (PrivacyRadarPrefs.hasAcceptedDisclosure(context)) {
+                    PrivacyRadarPrefs.loadLastReport(context)
+                } else {
+                    null
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -252,8 +273,44 @@ fun V9HomeScreen(
             selectedRadarTag = null
             showAllFlaggedApps = false
             isScanning = false
-            showToast(report.verdictTitle(isArabic))
+            showToast(report.excludingTrusted(trustedPackages).verdictTitle(isArabic))
         }
+    }
+
+    fun openDeviceSecuritySettings() {
+        val securityIntent = Intent(Settings.ACTION_SECURITY_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val fallbackIntent = Intent(Settings.ACTION_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(securityIntent) }
+            .onFailure {
+                runCatching { context.startActivity(fallbackIntent) }
+                    .onFailure {
+                        showToast(
+                            if (isArabic) "تعذّر فتح إعدادات الأمان"
+                            else "Could not open security settings"
+                        )
+                    }
+            }
+    }
+
+    fun toggleTrustedPackage(pkg: String, trusted: Boolean) {
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        val updated = PrivacyRadarPrefs.setPackageTrusted(context, pkg, trusted)
+        trustedPackages = updated
+        val remainingCounts = radarReport?.excludingTrusted(updated)?.countsByTag
+        if (selectedRadarTag != null && (remainingCounts?.get(selectedRadarTag) ?: 0) == 0) {
+            selectedRadarTag = null
+        }
+        showToast(
+            if (trusted) {
+                if (isArabic) "تم تجاهل التطبيق كمصدر موثوق" else "App marked trusted & muted"
+            } else {
+                if (isArabic) "تمت إعادة التطبيق إلى المراجعة" else "App restored to review"
+            }
+        )
     }
 
     fun handleLanternScan() {
@@ -382,7 +439,7 @@ fun V9HomeScreen(
                 ),
                 V9HomeRowItem(
                     "sec_posture", "posture", V9IconType.SHIELD,
-                    if (isArabic) "فحص الأمان المحلي" else "Local Security Posture",
+                    if (isArabic) "حالة حماية هاتفك" else "Device Protection",
                     posture.title
                 ),
                 V9HomeRowItem(
@@ -552,11 +609,13 @@ fun V9HomeScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             if (tabIdx == 0) {
-                                val report = radarReport
+                                val rawReport = radarReport
+                                val report = rawReport?.excludingTrusted(trustedPackages)
+                                val mutedApps = rawReport?.flaggedApps?.filter { it.packageName in trustedPackages }.orEmpty()
                                 val hallTitle = when {
-                                    isScanning -> if (isArabic) "جارٍ الفحص المحلي..." else "Scanning locally..."
+                                    isScanning -> if (isArabic) "جارٍ فحص هاتفك..." else "Checking your phone..."
                                     report != null -> report.verdictTitle(isArabic)
-                                    else -> if (isArabic) "رادار الخصوصية المحلي" else "Local Privacy Radar"
+                                    else -> if (isArabic) "افحص هاتفك" else "Check your phone"
                                 }
                                 val hallSubtitle = when {
                                     isScanning -> if (isArabic) {
@@ -566,7 +625,20 @@ fun V9HomeScreen(
                                     }
                                     report != null -> LocalPrivacyRadar.formatScanTimestamp(report.scannedAtEpochMs, isArabic)
                                     lastRadarScanMs > 0L -> LocalPrivacyRadar.formatScanTimestamp(lastRadarScanMs, isArabic)
-                                    else -> if (isArabic) "100% محلي داخل جهازك · صفر بيانات تغادر هاتفك" else "100% local on-device · zero data leaves your phone"
+                                    else -> if (isArabic) "فحص محلي داخل جهازك · صفر بيانات تغادر هاتفك" else "Local on-device check · zero data leaves your phone"
+                                }
+
+                                // Top quick-action alert when phone lock or App Lock PIN is off
+                                if (!deviceSecure || !appPinEnabled) {
+                                    item(key = "home_missing_lock_alert") {
+                                        V9MissingLockAlertCard(
+                                            deviceSecure = deviceSecure,
+                                            appPinEnabled = appPinEnabled,
+                                            isArabic = isArabic,
+                                            onOpenDeviceSecurity = ::openDeviceSecuritySettings,
+                                            onOpenAppPin = { onOpenRoute("app_lock") }
+                                        )
+                                    }
                                 }
 
                                 // Hero hanging lantern hall (`.hall`)
@@ -587,11 +659,14 @@ fun V9HomeScreen(
                                             report = report,
                                             selectedTag = selectedRadarTag,
                                             isArabic = isArabic,
+                                            isScanning = isScanning,
                                             onSelectTag = { tag ->
                                                 selectedRadarTag = tag
                                                 showAllFlaggedApps = false
                                             },
-                                            onOpenFullPosture = { onOpenRoute("posture") }
+                                            onRescan = ::handleLanternScan,
+                                            onOpenFullPosture = { onOpenRoute("posture") },
+                                            trustedMutedCount = mutedApps.size
                                         )
                                     }
 
@@ -608,14 +683,16 @@ fun V9HomeScreen(
                                         report.flaggedApps.filter { selectedRadarTag in it.tags }
                                     }
                                     val visibleApps = if (showAllFlaggedApps) filteredApps else filteredApps.take(8)
+                                    val urgentApps = visibleApps.filter { it.hasHighRisk }
+                                    val commonApps = visibleApps.filterNot { it.hasHighRisk }
 
-                                    if (visibleApps.isNotEmpty()) {
-                                        item(key = "radar_apps_header") {
+                                    if (urgentApps.isNotEmpty()) {
+                                        item(key = "radar_urgent_header") {
                                             Text(
                                                 text = if (isArabic) {
-                                                    "التطبيقات المرصودة (${filteredApps.size})"
+                                                    "تستحق الانتباه فوراً (${filteredApps.count { it.hasHighRisk }})"
                                                 } else {
-                                                    "Flagged apps (${filteredApps.size})"
+                                                    "Needs quick attention (${filteredApps.count { it.hasHighRisk }})"
                                                 },
                                                 color = palette.t2,
                                                 fontFamily = V9Fonts.Alexandria,
@@ -626,7 +703,7 @@ fun V9HomeScreen(
                                         }
 
                                         items(
-                                            items = visibleApps,
+                                            items = urgentApps,
                                             key = { "radar_app_${it.packageName}" }
                                         ) { flaggedApp ->
                                             V9FlaggedAppRow(
@@ -645,10 +722,55 @@ fun V9HomeScreen(
                                                         )
                                                     }
                                                 },
+                                                onToggleTrusted = { toggleTrustedPackage(flaggedApp.packageName, true) },
                                                 modifier = Modifier.testTag("v9_radar_app_${flaggedApp.packageName}")
                                             )
                                         }
+                                    }
 
+                                    if (commonApps.isNotEmpty()) {
+                                        item(key = "radar_common_header") {
+                                            Text(
+                                                text = if (isArabic) {
+                                                    "أذونات شائعة للمراجعة (${filteredApps.count { !it.hasHighRisk }})"
+                                                } else {
+                                                    "Common permissions to review (${filteredApps.count { !it.hasHighRisk }})"
+                                                },
+                                                color = palette.soft,
+                                                fontFamily = V9Fonts.Alexandria,
+                                                fontWeight = FontWeight.Medium,
+                                                fontSize = 12.sp,
+                                                modifier = Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
+                                            )
+                                        }
+
+                                        items(
+                                            items = commonApps,
+                                            key = { "radar_app_${it.packageName}" }
+                                        ) { flaggedApp ->
+                                            V9FlaggedAppRow(
+                                                app = flaggedApp,
+                                                isArabic = isArabic,
+                                                onClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    val opened = LocalPrivacyRadar.openAppInfoSettings(
+                                                        context,
+                                                        flaggedApp.packageName
+                                                    )
+                                                    if (!opened) {
+                                                        showToast(
+                                                            if (isArabic) "تعذّر فتح إعدادات هذا التطبيق"
+                                                            else "Could not open app settings"
+                                                        )
+                                                    }
+                                                },
+                                                onToggleTrusted = { toggleTrustedPackage(flaggedApp.packageName, true) },
+                                                modifier = Modifier.testTag("v9_radar_app_${flaggedApp.packageName}")
+                                            )
+                                        }
+                                    }
+
+                                    if (visibleApps.isNotEmpty()) {
                                         if (!showAllFlaggedApps && filteredApps.size > 8) {
                                             item(key = "radar_show_more") {
                                                 Box(
@@ -679,6 +801,64 @@ fun V9HomeScreen(
                                                         fontSize = 12.sp
                                                     )
                                                 }
+                                            }
+                                        }
+                                    }
+
+                                    if (mutedApps.isNotEmpty()) {
+                                        item(key = "radar_trusted_toggle") {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(V9PillButtonShape)
+                                                    .clickable(
+                                                        interactionSource = remember { MutableInteractionSource() },
+                                                        indication = null,
+                                                        role = Role.Button,
+                                                        onClick = { showTrustedApps = !showTrustedApps }
+                                                    )
+                                                    .background(palette.bg.copy(alpha = 0.35f))
+                                                    .border(0.9.dp, palette.t2.copy(alpha = 0.25f), V9PillButtonShape)
+                                                    .heightIn(min = 48.dp)
+                                                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                                                    .testTag("v9_radar_trusted_toggle"),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = if (showTrustedApps) {
+                                                        if (isArabic) "إخفاء التطبيقات الموثوقة (${mutedApps.size})"
+                                                        else "Hide trusted apps (${mutedApps.size})"
+                                                    } else {
+                                                        if (isArabic) "تطبيقات موثوقة ومُتجاهَلة (${mutedApps.size})"
+                                                        else "Trusted & muted apps (${mutedApps.size})"
+                                                    },
+                                                    color = palette.soft,
+                                                    fontFamily = V9Fonts.Alexandria,
+                                                    fontWeight = FontWeight.Medium,
+                                                    fontSize = 12.sp
+                                                )
+                                            }
+                                        }
+
+                                        if (showTrustedApps) {
+                                            items(
+                                                items = mutedApps,
+                                                key = { "radar_trusted_${it.packageName}" }
+                                            ) { trustedApp ->
+                                                V9FlaggedAppRow(
+                                                    app = trustedApp,
+                                                    isArabic = isArabic,
+                                                    isTrusted = true,
+                                                    onClick = {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        LocalPrivacyRadar.openAppInfoSettings(
+                                                            context,
+                                                            trustedApp.packageName
+                                                        )
+                                                    },
+                                                    onToggleTrusted = { toggleTrustedPackage(trustedApp.packageName, false) },
+                                                    modifier = Modifier.testTag("v9_radar_trusted_${trustedApp.packageName}")
+                                                )
                                             }
                                         }
                                     }
@@ -873,9 +1053,9 @@ private fun V9HomeLanternHall(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = if (isScanning) {
-                    if (isArabic) "جاري فحص البنود المحلية..." else "Checking local posture..."
+                    if (isArabic) "جارٍ فحص التطبيقات والإعدادات داخل جهازك..." else "Checking apps and settings on device..."
                 } else {
-                    if (isArabic) "المس القنديل للفحص" else "Tap the lantern to check"
+                    if (isArabic) "المس القنديل لفحص هاتفك" else "Tap the lantern to check your phone"
                 },
                 color = palette.t2,
                 fontFamily = V9Fonts.Alexandria,

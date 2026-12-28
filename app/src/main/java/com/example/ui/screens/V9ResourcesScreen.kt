@@ -33,7 +33,7 @@ fun V9ResourcesScreen(
     val isArabic by viewModel.isArabic.collectAsState()
 
     V9PageScaffold(
-        title = if (isArabic) "المصادر والأدلة" else "Resources & OSINT",
+        title = if (isArabic) "المصادر والأدلة" else "Security Guides & Resources",
         subtitle = if (isArabic) "4 مصادر موثوقة" else "4 verified references",
         isArabic = isArabic,
         onBack = onClose,

@@ -3,16 +3,24 @@ package com.example.ui.screens
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -26,6 +34,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.adaptive.UIChange
 import com.example.data.remote.GeminiConnectionPhase
 import com.example.prayer.PrayerAlarmScheduler
+import com.example.security.LocalPrivacyRadar
+import com.example.security.PrivacyRadarPrefs
 import com.example.ui.brand.AyriaColors
 import com.example.ui.v9.V9ActionPill
 import com.example.ui.v9.V9FilterChip
@@ -70,6 +80,18 @@ fun V9SettingsScreen(
     }
     var apiKeyDraft by remember { mutableStateOf("") }
     var toastMsg by remember { mutableStateOf<String?>(null) }
+    var showTechnicalAiDetails by remember { mutableStateOf(false) }
+    var showPrivacyDisclosure by remember { mutableStateOf(false) }
+    var lastScanEpochMs by remember(context) {
+        mutableLongStateOf(PrivacyRadarPrefs.getLastScanEpochMs(context))
+    }
+    var trustedAppsCount by remember(context) {
+        mutableIntStateOf(PrivacyRadarPrefs.getTrustedPackages(context).size)
+    }
+
+    BackHandler(enabled = showPrivacyDisclosure) {
+        showPrivacyDisclosure = false
+    }
 
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
@@ -79,6 +101,8 @@ fun V9SettingsScreen(
                     canScheduleExactAlarms = updated
                     PrayerAlarmScheduler.scheduleUpcoming(context)
                 }
+                lastScanEpochMs = PrivacyRadarPrefs.getLastScanEpochMs(context)
+                trustedAppsCount = PrivacyRadarPrefs.getTrustedPackages(context).size
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -107,48 +131,35 @@ fun V9SettingsScreen(
         selectedModel != null &&
         geminiStatus.phase == GeminiConnectionPhase.CONNECTED
 
-    val statusTitle = when {
+    val conciseStatusLine = when {
         isChecking -> if (isArabic) "جارٍ التحقق من الاتصال..." else "Verifying connection..."
-        isConnected -> if (isArabic) "متصل وجاهز للاستخدام" else "Connected and ready"
+        isConnected -> if (isArabic) "متصل وجاهز" else "Connected & ready"
         geminiStatus.phase == GeminiConnectionPhase.ERROR && geminiVerificationSucceeded != true ->
-            if (isArabic) "تعذر التحقق من الاتصال" else "Connection check failed"
-        apiKeyConfigured -> if (isArabic) "المفتاح محفوظ محلياً" else "Key saved locally"
-        else -> if (isArabic) "حالة المفتاح" else "Key status"
+            if (isArabic) "تعذّر الاتصال" else "Connection failed"
+        apiKeyConfigured -> if (isArabic) "المفتاح محفوظ محلياً — اضغط إعادة الاختبار" else "Saved locally — tap Re-test"
+        else -> if (isArabic) "غير مفعّل — اختياري" else "Not configured — optional"
     }
 
-    val statusText = buildString {
+    val technicalDetailsText = buildString {
         append(apiKeyStatus)
-        when {
-            isChecking -> append(
-                if (isArabic) " · جارٍ فحص الصلاحية واكتشاف النماذج المتوافقة وتجربة المحادثة..."
-                else " · Checking key validity, discovering compatible models, and testing generation..."
+        if (isConnected && selectedModel != null) {
+            append(
+                if (isArabic) "\nالنموذج: $selectedModel"
+                else "\nModel: $selectedModel"
             )
-            isConnected -> {
-                val activeModel = selectedModel!!
-                append(
-                    if (isArabic) " · النموذج المختار: $activeModel"
-                    else " · Selected model: $activeModel"
-                )
-                append(
-                    if (geminiStatus.freeTierVerified) {
-                        if (isArabic) " (فئة Flash الموثّقة للمستوى المجاني)"
-                        else " (Verified free-tier Flash family)"
-                    } else {
-                        if (isArabic) " (نموذج متوافق؛ الفوترة والحصة حسب إعداد حسابك)"
-                        else " (Compatible model; billing and quota depend on your account)"
-                    }
-                )
-                if (geminiStatus.availableModelsCount > 0) {
-                    append(
-                        if (isArabic) " · النماذج المتوافقة: ${geminiStatus.availableModelsCount}"
-                        else " · Compatible models: ${geminiStatus.availableModelsCount}"
-                    )
+            append(
+                if (geminiStatus.freeTierVerified) {
+                    if (isArabic) " (فئة Flash مجانية)" else " (Flash free tier)"
+                } else {
+                    if (isArabic) " (حسب حصة حسابك)" else " (Account quota applies)"
                 }
-            }
-            apiKeyConfigured && geminiStatus.phase == GeminiConnectionPhase.NOT_CONFIGURED -> append(
-                if (isArabic) " · اضغط «إعادة الاختبار» لاكتشاف النموذج وتأكيد الاتصال."
-                else " · Tap \"Re-test connection\" to discover a model and verify."
             )
+            if (geminiStatus.availableModelsCount > 0) {
+                append(
+                    if (isArabic) "\nالنماذج المتوافقة: ${geminiStatus.availableModelsCount}"
+                    else "\nCompatible models: ${geminiStatus.availableModelsCount}"
+                )
+            }
         }
     }
 
@@ -167,6 +178,7 @@ fun V9SettingsScreen(
         prayerNotificationStates[prayer] ?: true
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     V9PageScaffold(
         title = if (isArabic) "الإعدادات" else "Settings",
         subtitle = if (isArabic) "اللغة · المظهر · الأمان" else "Language · Theme · Security",
@@ -333,10 +345,54 @@ fun V9SettingsScreen(
                 subtitle = if (appPinEnabled) {
                     if (isArabic) "مفعّل · اضغط للتعديل أو الإيقاف" else "Enabled · tap to manage"
                 } else {
-                    if (isArabic) "غير مفعّل · اضغط لإنشاء رمز" else "Disabled · tap to set up"
+                    if (isArabic) "غير مفعّل · اضغط لإنشاء رمز" else "Off · tap to set up"
                 },
                 onClick = onOpenAppLock
             )
+        }
+
+        item(key = "sec_privacy_check") {
+            V9SectionLabel(if (isArabic) "فحص هاتفك والخصوصية" else "Phone Check & Privacy")
+        }
+        item(key = "privacy_clear_history") {
+            V9PageRowCard(
+                icon = V9IconType.SHIELD,
+                title = if (isArabic) "حذف سجل الفحص المحلي" else "Clear local scan history",
+                subtitle = LocalPrivacyRadar.formatScanTimestamp(lastScanEpochMs, isArabic),
+                onClick = {
+                    PrivacyRadarPrefs.clearScanHistory(context)
+                    lastScanEpochMs = 0L
+                    toastMsg = if (isArabic) "تم حذف سجل الفحص المحلي" else "Local scan history cleared"
+                },
+                modifier = Modifier.testTag("v9_settings_clear_scan_history")
+            )
+        }
+        item(key = "privacy_reopen_disclosure") {
+            V9PageRowCard(
+                icon = V9IconType.INFO,
+                title = if (isArabic) "إعادة عرض إشعار الخصوصية" else "Re-read privacy disclosure",
+                subtitle = if (isArabic) "توضيح كيفية عمل الفحص المحلي دون إنترنت"
+                else "See how offline phone checks protect your privacy",
+                onClick = { showPrivacyDisclosure = true },
+                modifier = Modifier.testTag("v9_settings_show_disclosure")
+            )
+        }
+        if (trustedAppsCount > 0) {
+            item(key = "privacy_reset_trusted") {
+                V9PageRowCard(
+                    icon = V9IconType.CHECK,
+                    title = if (isArabic) "إعادة ضبط التطبيقات الموثوقة ($trustedAppsCount)"
+                    else "Reset trusted apps ($trustedAppsCount)",
+                    subtitle = if (isArabic) "إظهار جميع التطبيقات المتجاهَلة في الفحص القادم"
+                    else "Include all muted apps in review again",
+                    onClick = {
+                        PrivacyRadarPrefs.clearTrustedPackages(context)
+                        trustedAppsCount = 0
+                        toastMsg = if (isArabic) "تمت إعادة ضبط التطبيقات الموثوقة" else "Trusted apps list cleared"
+                    },
+                    modifier = Modifier.testTag("v9_settings_reset_trusted")
+                )
+            }
         }
 
         item(key = "sec_prayer") {
@@ -438,14 +494,29 @@ fun V9SettingsScreen(
         }
 
         item(key = "sec_api_key") {
-            V9SectionLabel(if (isArabic) "مفتاح Gemini API" else "Gemini API Key")
+            V9SectionLabel(if (isArabic) "مفتاح المساعد الذكي (اختياري)" else "Smart Assistant Key (Optional)")
         }
         item(key = "api_key_status") {
-            V9NoteCard(
+            V9PageRowCard(
                 icon = V9IconType.KEY,
-                title = statusTitle,
-                text = statusText
+                title = conciseStatusLine,
+                subtitle = if (showTechnicalAiDetails) {
+                    if (isArabic) "إخفاء التفاصيل التقنية" else "Hide technical details"
+                } else {
+                    if (isArabic) "اختياري · اضغط لعرض التفاصيل التقنية" else "Optional · tap for technical details"
+                },
+                onClick = { showTechnicalAiDetails = !showTechnicalAiDetails },
+                modifier = Modifier.testTag("v9_settings_ai_status_toggle")
             )
+        }
+        if (showTechnicalAiDetails) {
+            item(key = "api_key_technical_details") {
+                V9NoteCard(
+                    icon = V9IconType.INFO,
+                    title = if (isArabic) "تفاصيل تقنية" else "Technical details",
+                    text = technicalDetailsText
+                )
+            }
         }
         if (feedbackNoteText != null && !isChecking) {
             item(key = "api_key_feedback") {
@@ -538,5 +609,20 @@ fun V9SettingsScreen(
                 onClick = onOpenAbout
             )
         }
+    }
+
+    AnimatedVisibility(
+        visible = showPrivacyDisclosure,
+        enter = fadeIn(tween(220)),
+        exit = fadeOut(tween(180))
+    ) {
+        V9PrivacyDisclosureOverlay(
+            isArabic = isArabic,
+            onAcceptAndScan = { showPrivacyDisclosure = false },
+            onDismiss = { showPrivacyDisclosure = false },
+            acceptLabel = if (isArabic) "فهمت" else "Got it",
+            showCancelButton = false
+        )
+    }
     }
 }

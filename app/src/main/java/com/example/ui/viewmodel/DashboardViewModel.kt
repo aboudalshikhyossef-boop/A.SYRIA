@@ -281,15 +281,15 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     val cyberRank: StateFlow<String> = combine(_cyberScore, _isArabic) { score, isAr ->
         if (isAr) {
             when {
-                score <= 50 -> "شيفرة مبتدئة"
-                score <= 150 -> "حارس السينتينل"
-                else -> "شبح سيادي"
+                score <= 50 -> "مبتدئ في الحماية"
+                score <= 150 -> "واعي رقمياً"
+                else -> "محترف خصوصية"
             }
         } else {
             when {
-                score <= 50 -> "Novice Cipher"
-                score <= 150 -> "Sentinel Guard"
-                else -> "Sovereign Ghost"
+                score <= 50 -> "Privacy Beginner"
+                score <= 150 -> "Digitally Aware"
+                else -> "Privacy Pro"
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "Novice Cipher")

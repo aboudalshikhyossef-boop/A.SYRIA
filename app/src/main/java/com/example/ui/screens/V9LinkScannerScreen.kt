@@ -78,12 +78,12 @@ fun V9LinkScannerScreen(
         item(key = "scan_note") {
             V9NoteCard(
                 icon = V9IconType.LINK,
-                title = if (isArabic) "فحص فوري محلي + تحليل Gemini اختياري"
-                else "Instant On-Device Scan + Optional Gemini Review",
+                title = if (isArabic) "فحص سريع محلي + تحليل ذكي اختياري"
+                else "Instant Local Check + Optional Smart Review",
                 text = if (isArabic) {
-                    "لا يُفتح الرابط ولا يُفحص محتوى الصفحة أو DNS أو TLS. يبدأ الفحص محلياً فوراً دون إنترنت، ويمكنك بعدها طلب مراجعة Gemini اختيارياً."
+                    "يُفحص شكل الرابط فقط دون فتحه ودون إنترنت. ويمكنك بعدها طلب تحليل إضافي بالمساعد الذكي اختيارياً."
                 } else {
-                    "The URL is not opened, and page content, DNS, or TLS are not checked. Instant structural inspection runs offline first, with optional Gemini AI review."
+                    "Only the link structure is checked offline without opening it. You can optionally request an extra smart review afterwards."
                 }
             )
         }
@@ -173,9 +173,9 @@ fun V9LinkScannerScreen(
                 item(key = "scan_ai_btn") {
                     V9ActionPill(
                         label = when {
-                            isAnalyzing -> if (isArabic) "جارٍ مراجعة Gemini..." else "Running Gemini review..."
-                            hasApiKey -> if (isArabic) "مراجعة عميقة عبر Gemini (اختياري)" else "Deep Review with Gemini (Optional)"
-                            else -> if (isArabic) "أضف مفتاح Gemini في الإعدادات للمراجعة العميقة" else "Add Gemini key in Settings for AI review"
+                            isAnalyzing -> if (isArabic) "جارٍ التحليل بالمساعد الذكي..." else "Running smart review..."
+                            hasApiKey -> if (isArabic) "تحليل إضافي بالمساعد الذكي (اختياري)" else "Extra smart review (Optional)"
+                            else -> if (isArabic) "أضف مفتاح المساعد الذكي من الإعدادات (اختياري)" else "Add assistant key in Settings (Optional)"
                         },
                         isActive = hasApiKey && !isAnalyzing,
                         enabled = hasApiKey && !isAnalyzing,
@@ -191,19 +191,19 @@ fun V9LinkScannerScreen(
                 item(key = "scan_ai_loading") {
                     V9NoteCard(
                         icon = V9IconType.SPARK,
-                        title = if (isArabic) "جارٍ مراجعة Gemini..." else "Running Gemini AI review...",
-                        text = if (isArabic) "يتم تحليل نص الرابط فقط دون فتحه." else "Reviewing visible URL structure without opening it."
+                        title = if (isArabic) "جارٍ التحليل بالمساعد الذكي..." else "Running smart review...",
+                        text = if (isArabic) "يتم فحص نص الرابط فقط دون فتحه." else "Reviewing visible link text without opening it."
                     )
                 }
             }
             !analysisResult.isNullOrBlank() -> {
                 item(key = "scan_ai_label") {
-                    V9SectionLabel(if (isArabic) "نتيجة مراجعة Gemini" else "Gemini AI Review")
+                    V9SectionLabel(if (isArabic) "نتيجة التحليل الإضافي" else "Smart Review Result")
                 }
                 item(key = "scan_ai_note") {
                     V9NoteCard(
                         icon = V9IconType.SPARK,
-                        title = if (isArabic) "التحليل البنيوي المساعد" else "AI Structural Assessment",
+                        title = if (isArabic) "رأي المساعد الذكي" else "Assistant Assessment",
                         text = analysisResult.orEmpty()
                     )
                 }

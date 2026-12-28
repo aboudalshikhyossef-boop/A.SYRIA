@@ -186,7 +186,7 @@ fun V9AcademyScreen(
                 V9GlassGaugeCard(
                     icon = V9IconType.LEARN,
                     percent = (academyPoints % 100).coerceIn(10, 100),
-                    title = "$academyPoints XP",
+                    title = if (isArabic) "$academyPoints نقطة" else "$academyPoints pts",
                     subtitle = if (academyStreak > 0) {
                         if (isArabic) "سلسلة التدريب: $academyStreak يوم" else "Streak: $academyStreak day(s)"
                     } else {
@@ -251,7 +251,7 @@ fun V9AcademyScreen(
             item(key = "academy_xp_note") {
                 V9NoteCard(
                     icon = V9IconType.LEARN,
-                    title = "$academyPoints XP",
+                    title = if (isArabic) "$academyPoints نقطة" else "$academyPoints pts",
                     text = if (academyStreak > 0) {
                         if (isArabic) "سلسلة: $academyStreak يوم" else "Streak: $academyStreak day(s)"
                     } else {
@@ -263,7 +263,7 @@ fun V9AcademyScreen(
                 item(key = "academy_offline") {
                     V9NoteCard(
                         icon = V9IconType.ALERT,
-                        title = if (isArabic) "سيناريوهات محلية" else "Offline scenarios",
+                        title = if (isArabic) "تدريبات تعمل دون إنترنت" else "Offline drills",
                         text = offlineNotice.orEmpty()
                     )
                 }
@@ -350,7 +350,7 @@ fun V9AcademyScreen(
                             item(key = "academy_debrief") {
                                 V9NoteCard(
                                     icon = V9IconType.SPARK,
-                                    title = if (isArabic) "التحليل" else "Debrief",
+                                    title = if (isArabic) "لماذا هذه الإجابة؟" else "Why this answer?",
                                     text = debriefText
                                 )
                             }

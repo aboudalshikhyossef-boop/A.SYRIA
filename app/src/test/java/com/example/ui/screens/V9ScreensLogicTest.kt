@@ -82,24 +82,26 @@ class V9ScreensLogicTest {
         val full = evaluateLocalSecurityPosture(
             deviceScreenLockSecure = true,
             appPinEnabled = true,
-            networkValidated = true,
-            apiKeyConfigured = true,
+            networkValidated = false,
+            apiKeyConfigured = false,
             lastCheckEpochMs = 1_700_000_000_000L,
             isArabic = true
         )
-        assertEquals(4, full.passedCount)
+        assertEquals(2, full.passedCount)
+        assertEquals(2, full.totalCount)
         assertEquals(100, full.percent)
 
         val partial = evaluateLocalSecurityPosture(
             deviceScreenLockSecure = true,
             appPinEnabled = false,
-            networkValidated = false,
-            apiKeyConfigured = false,
+            networkValidated = true,
+            apiKeyConfigured = true,
             lastCheckEpochMs = 0L,
             isArabic = true
         )
         assertEquals(1, partial.passedCount)
-        assertEquals(25, partial.percent)
+        assertEquals(2, partial.totalCount)
+        assertEquals(50, partial.percent)
 
         assertEquals("https://www.virustotal.com", resolveVerifiedResourceUrl("open:virustotal"))
         assertEquals("https://owasp.org", resolveVerifiedResourceUrl("open:owasp"))
@@ -143,5 +145,51 @@ class V9ScreensLogicTest {
             isArabic = false
         )
         assertEquals(-30, turnLeft.deltaDegrees)
+    }
+
+    @Test
+    fun excludesTrustedAppsAndProvidesRiskReasons() {
+        val highRiskApp = com.example.security.FlaggedApp(
+            packageName = "com.trusted.tool",
+            appLabel = "Trusted Tool",
+            installerSource = "com.android.vending",
+            isSideloaded = false,
+            tags = listOf(
+                com.example.security.PrivacyRiskTag.OVERLAY,
+                com.example.security.PrivacyRiskTag.CAMERA
+            )
+        )
+        val commonApp = com.example.security.FlaggedApp(
+            packageName = "com.example.cam",
+            appLabel = "Camera App",
+            installerSource = "com.android.vending",
+            isSideloaded = false,
+            tags = listOf(com.example.security.PrivacyRiskTag.CAMERA)
+        )
+        val report = com.example.security.PrivacyRadarReport(
+            scannedAtEpochMs = 1_700_000_000_000L,
+            totalUserAppsScanned = 2,
+            flaggedApps = listOf(highRiskApp, commonApp),
+            countsByTag = linkedMapOf(
+                com.example.security.PrivacyRiskTag.OVERLAY to 1,
+                com.example.security.PrivacyRiskTag.CAMERA to 2
+            ),
+            hygieneChecks = emptyList()
+        )
+        assertFalse(report.isProtected)
+        assertEquals(1, report.totalAttentionNotes)
+
+        val muted = report.excludingTrusted(setOf("com.trusted.tool"))
+        assertTrue(muted.isProtected)
+        assertEquals(0, muted.totalAttentionNotes)
+        assertEquals(1, muted.flaggedApps.size)
+        assertEquals(1, muted.countsByTag[com.example.security.PrivacyRiskTag.CAMERA])
+        assertNull(muted.countsByTag[com.example.security.PrivacyRiskTag.OVERLAY])
+        assertEquals("هاتفك محمي", muted.verdictTitle(isArabic = true))
+
+        com.example.security.PrivacyRiskTag.entries.forEach { tag ->
+            assertTrue("Missing Arabic reason for $tag", tag.reason(isArabic = true).isNotBlank())
+            assertTrue("Missing English reason for $tag", tag.reason(isArabic = false).isNotBlank())
+        }
     }
 }

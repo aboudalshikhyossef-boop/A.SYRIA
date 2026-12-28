@@ -83,8 +83,8 @@ fun V9AboutScreen(
         item(key = "about_cipher") {
             V9PageRowCard(
                 icon = V9IconType.LOCK,
-                title = if (isArabic) "تشفير الخزنة المحلي" else "Local Vault Encryption",
-                subtitle = "AES-GCM (NoPadding)"
+                title = if (isArabic) "حماية ملفات الخزنة" else "Vault File Protection",
+                subtitle = if (isArabic) "تشفير محلي للملفات داخل جهازك" else "Encrypted locally on your device"
             )
         }
         item(key = "about_privacy") {

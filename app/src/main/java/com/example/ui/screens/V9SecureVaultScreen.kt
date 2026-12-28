@@ -186,9 +186,9 @@ fun V9SecureVaultScreen(
         isExternalLauncherActive = false
         lastInteractionMs = System.currentTimeMillis()
         statusMessage = if (result.resultCode == Activity.RESULT_OK) {
-            if (isArabic) "وافق Android على حذف الأصل من المعرض." else "Android approved deletion of the original media."
+            if (isArabic) "حُذفت الصورة الأصلية من المعرض." else "The original file was deleted from the gallery."
         } else {
-            if (isArabic) "بقي الأصل في المعرض؛ لم تتم الموافقة على الحذف." else "The original remains in the gallery; deletion was not approved."
+            if (isArabic) "بقيت الصورة الأصلية كما هي في المعرض." else "The original remains in the gallery."
         }
     }
 
@@ -378,21 +378,21 @@ fun V9SecureVaultScreen(
             if (mediaUri != null && mediaUri.authority == "media") {
                 val request = MediaStore.createDeleteRequest(context.contentResolver, listOf(mediaUri))
                 isExternalLauncherActive = true
-                statusMessage = if (isArabic) "بانتظار تأكيد Android لحذف الأصل..." else "Waiting for Android approval to delete the original..."
+                statusMessage = if (isArabic) "بانتظار تأكيدك لحذف الملف الأصلي..." else "Waiting for your confirmation to delete the original..."
                 deleteRequestLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
             } else if (DocumentsContract.isDocumentUri(context, uri)) {
                 val deleted = DocumentsContract.deleteDocument(context.contentResolver, uri)
                 statusMessage = if (deleted) {
-                    if (isArabic) "حُفظ الملف مشفّراً وأُزيل الأصل." else "Encrypted copy saved and original removed."
+                    if (isArabic) "حُفظت نسختك المشفّرة وحُذف الملف الأصلي." else "Encrypted copy saved and original removed."
                 } else {
-                    if (isArabic) "حُفظ الملف، لكن مزوّد الملفات لم يسمح بحذف الأصل." else "File saved, but document provider did not remove the original."
+                    if (isArabic) "حُفظ الملف بأمان، لكن لم نتمكن من حذف النسخة الأصلية." else "File saved safely, but the original could not be deleted."
                 }
             } else {
-                statusMessage = if (isArabic) "حُفظت النسخة المشفّرة، لكن مصدر الملف لا يدعم الحذف." else "Encrypted copy saved, but this source does not support deletion."
+                statusMessage = if (isArabic) "حُفظت نسختك المشفّرة، ويمكنك حذف النسخة الأصلية يدوياً." else "Encrypted copy saved; you can remove the original manually."
             }
         } catch (_: Exception) {
             isExternalLauncherActive = false
-            statusMessage = if (isArabic) "تم الحفظ المشفّر، لكن تعذّر حذف الأصل." else "Encrypted copy saved, but original could not be deleted."
+            statusMessage = if (isArabic) "حُفظ الملف بأمان، لكن تعذّر حذف النسخة الأصلية." else "Saved safely, but the original could not be deleted."
         }
     }
 
@@ -476,7 +476,7 @@ fun V9SecureVaultScreen(
     ) {
         V9PageScaffold(
             title = if (isArabic) "الخزينة الآمنة" else "Secure Vault",
-            subtitle = if (isArabic) "AES-GCM · قفل تلقائي بعد دقيقتين" else "AES-GCM · Auto-locks after 2m idle",
+            subtitle = if (isArabic) "ملفاتك مشفّرة · تُقفل تلقائياً بعد دقيقتين" else "Encrypted files · Auto-locks after 2m idle",
             isArabic = isArabic,
             onBack = {
                 if (subView != V9VaultSubView.MAIN) resetToMain() else onClose()
@@ -886,9 +886,9 @@ fun V9SecureVaultScreen(
                             icon = V9IconType.LOCK,
                             title = pendingName,
                             text = if (isArabic) {
-                                "يمكنك حفظ نسخة مشفّرة مع إبقاء الأصل، أو نقل الأصل بعد نجاح التشفير."
+                                "يمكنك حفظ نسخة داخل الخزينة مع إبقاء الملف الأصلي، أو نقله وحذف الأصلي بعد الحفظ."
                             } else {
-                                "Store an encrypted copy and keep the original, or remove the original after encryption."
+                                "Store a protected copy and keep the original, or move it and remove the original."
                             }
                         )
                     }
@@ -904,7 +904,7 @@ fun V9SecureVaultScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             V9ActionPill(
-                                label = if (isArabic) "نقل الأصل" else "Move original",
+                                label = if (isArabic) "نقل الملف" else "Move file",
                                 onClick = { importSelected(true) },
                                 modifier = Modifier.weight(1f)
                             )
@@ -1054,9 +1054,9 @@ fun V9SecureVaultScreen(
                             icon = V9IconType.LOCK,
                             title = if (isArabic) "نسخ احتياطي محمول ومشفّر" else "Portable Encrypted Backup",
                             text = if (isArabic) {
-                                "يتم تجميع كل عناصر الخزينة في ملف واحد مشفّر بكلمة مرورك عبر PBKDF2 و AES-256-GCM لتتمكن من استعادتها على أي جهاز."
+                                "يتم تجميع كل ملفات الخزينة في ملف واحد بحماية عالية بكلمة مرورك لتتمكن من استعادتها على أي جهاز."
                             } else {
-                                "All vault items are bundled into one archive protected by your password using PBKDF2 + AES-256-GCM so you can restore on any device."
+                                "All vault items are bundled into one file protected by your password so you can restore them on any device."
                             }
                         )
                     }
@@ -1067,7 +1067,7 @@ fun V9SecureVaultScreen(
                             subtitle = if (vaultItems.isEmpty()) {
                                 if (isArabic) "أضف عنصراً واحداً على الأقل أولاً" else "Add at least one vault item first"
                             } else {
-                                if (isArabic) "تصدير ${vaultItems.size} عناصر إلى ملف .asvb محمي" else "Export ${vaultItems.size} items to a protected .asvb file"
+                                if (isArabic) "حفظ نسخة احتياطية مشفّرة (${vaultItems.size} عناصر)" else "Save an encrypted backup (${vaultItems.size} items)"
                             },
                             badge = if (isArabic) "تصدير" else "Export",
                             onClick = if (vaultItems.isNotEmpty() && !busy) {
@@ -1085,7 +1085,7 @@ fun V9SecureVaultScreen(
                         V9PageRowCard(
                             icon = V9IconType.KEY,
                             title = if (isArabic) "استعادة من نسخة احتياطية" else "Restore from backup",
-                            subtitle = if (isArabic) "اختيار ملف .asvb وفك تشفيره بكلمة المرور" else "Select an .asvb archive and unlock with its password",
+                            subtitle = if (isArabic) "اختر ملف النسخة الاحتياطية وافتحه بكلمة المرور" else "Choose your backup file and unlock with its password",
                             badge = if (isArabic) "استيراد" else "Restore",
                             onClick = if (!busy) {
                                 {
@@ -1116,7 +1116,7 @@ fun V9SecureVaultScreen(
                             icon = V9IconType.KEY,
                             title = if (isArabic) "تعيين كلمة مرور النسخة" else "Set backup password",
                             text = if (isArabic) {
-                                "لا يمكن استعادة الملف بدون هذه الكلمة؛ احفظها في مكان آمن (6 أحرف على الأقل)."
+                                "لا يمكن استعادة الملف دون هذه الكلمة؛ احفظها في مكان آمن (6 أحرف على الأقل)."
                             } else {
                                 "You cannot recover this backup without this password (at least 6 characters)."
                             }
@@ -1214,9 +1214,9 @@ fun V9SecureVaultScreen(
                                 if (isArabic) "ملف النسخة الاحتياطية" else "Backup archive"
                             },
                             text = if (isArabic) {
-                                "أدخل كلمة المرور لفك تشفير النسخة والتحقق من سلامتها قبل الاستعادة."
+                                "أدخل كلمة المرور لفتح النسخة والتحقق منها قبل الاستعادة."
                             } else {
-                                "Enter the archive password to authenticate and decrypt this backup."
+                                "Enter your password to unlock and verify this backup before restoring."
                             }
                         )
                     }
@@ -1287,7 +1287,7 @@ fun V9SecureVaultScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             V9ActionPill(
-                                label = if (isArabic) "فك التشفير والاستعادة" else "Decrypt & restore",
+                                label = if (isArabic) "فتح واستعادة" else "Unlock & restore",
                                 isActive = canRestore,
                                 enabled = canRestore,
                                 onClick = {
@@ -1398,8 +1398,8 @@ private fun V9VaultPreviewContent(
         V9VaultPreviewState.Loading -> {
             V9NoteCard(
                 icon = V9IconType.LOCK,
-                title = if (isArabic) "جارٍ فك التشفير في الذاكرة..." else "Decrypting securely...",
-                text = if (isArabic) "يتم التحقق من سلامة البيانات قبل العرض." else "Verifying AES-GCM integrity before display."
+                title = if (isArabic) "جارٍ فتح الملف بأمان..." else "Opening securely...",
+                text = if (isArabic) "يتم التحقق من سلامة الملف قبل العرض." else "Verifying the file before display."
             )
         }
         is V9VaultPreviewState.TextNote -> {

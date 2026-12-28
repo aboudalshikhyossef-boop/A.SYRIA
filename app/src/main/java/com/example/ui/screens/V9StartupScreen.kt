@@ -97,7 +97,7 @@ private val V9_INTRO_SLIDES = listOf(
         icon = V9IconType.SHIELD,
         titleAr = "خصوصيتك أولاً",
         titleEn = "Privacy First",
-        bodyAr = "ملفاتك وصورك تبقى مشفرة ولا يفتحها أحد سواك.",
+        bodyAr = "ملفاتك وصورك تبقى مشفّرة ولا يفتحها أحد سواك.",
         bodyEn = "Your files and photos stay encrypted on-device, accessible only to you."
     ),
     V9IntroSlide(

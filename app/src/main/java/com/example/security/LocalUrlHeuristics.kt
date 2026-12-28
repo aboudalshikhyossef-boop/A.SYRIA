@@ -175,7 +175,7 @@ object LocalUrlHeuristics {
 
         val summaryText = if (findings.isEmpty()) {
             if (isArabic) {
-                "الفحص المحلي السريع لم يرصد مؤشرات شكلية مريبة في النطاق ($host)، لكن هذا الفحص لا يفحص محتوى الصفحة أو سجلات DNS/TLS."
+                "الفحص المحلي السريع لم يرصد مؤشرات شكلية مريبة في النطاق ($host)، لكنه لا يفحص محتوى الصفحة أو شهادة أمان الموقع."
             } else {
                 "On-device heuristic scan found no obvious structural flags on ($host). Note: page content, DNS, and TLS certificates are not checked."
             }
