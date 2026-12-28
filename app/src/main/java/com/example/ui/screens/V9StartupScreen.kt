@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -17,6 +18,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -394,18 +398,29 @@ private fun V9IntroContent(
                 modifier = Modifier.testTag("v9_intro_theme_toggle")
             )
 
+            val skipInteraction = remember { MutableInteractionSource() }
+            val skipPressed by skipInteraction.collectIsPressedAsState()
+            val skipScale by animateFloatAsState(
+                targetValue = if (skipPressed) 0.95f else 1f,
+                animationSpec = spring(stiffness = 520f, dampingRatio = 0.72f),
+                label = "v9_intro_skip_scale"
+            )
             Box(
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .widthIn(min = 48.dp)
+                    .graphicsLayer(scaleX = skipScale, scaleY = skipScale)
                     .clip(V9StepShape)
                     .clickable(
+                        interactionSource = skipInteraction,
+                        indication = null,
                         role = Role.Button,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSkip()
                         }
                     )
+                    .background(if (skipPressed) palette.b.copy(alpha = 0.14f) else Color.Transparent)
                     .padding(horizontal = 12.dp)
                     .testTag("v9_intro_skip_button"),
                 contentAlignment = Alignment.Center

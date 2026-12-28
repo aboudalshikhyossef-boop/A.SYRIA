@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -11,6 +12,7 @@ import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.util.Log
 import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -22,6 +24,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +55,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -70,6 +74,7 @@ import com.example.data.database.InventorIdea
 import com.example.data.database.VaultItem
 import com.example.ui.v9.LocalV9Palette
 import com.example.ui.v9.V9ActionPill
+import com.example.ui.v9.V9ChipShape
 import com.example.ui.v9.V9EmptyState
 import com.example.ui.v9.V9FilterChip
 import com.example.ui.v9.V9Fonts
@@ -93,6 +98,7 @@ import java.util.Date
 import java.util.Locale
 
 private const val VAULT_IDLE_TIMEOUT_MS = 2L * 60L * 1000L
+private const val VAULT_LOG_TAG = "A.SYRIA.Vault"
 
 private enum class V9VaultSubView {
     MAIN, ADD_MENU, TEXT_EDITOR, IMPORT_CHOICE, PREVIEW, CONFIRM_DELETE, CONFIRM_WIPE, VIEW_IDEA,
@@ -246,8 +252,11 @@ fun V9SecureVaultScreen(
         }
     }
 
-    val backupImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    var pendingGetContentForBackup by remember { mutableStateOf(false) }
+
+    val handleBackupUriPicked: (Uri?) -> Unit = { uri ->
         isExternalLauncherActive = false
+        pendingGetContentForBackup = false
         lastInteractionMs = System.currentTimeMillis()
         if (uri != null) {
             pendingRestoreUri = uri
@@ -261,6 +270,11 @@ fun V9SecureVaultScreen(
         }
     }
 
+    val backupImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+        handleBackupUriPicked
+    )
+
     val picked: (Uri?) -> Unit = { uri ->
         isExternalLauncherActive = false
         lastInteractionMs = System.currentTimeMillis()
@@ -270,20 +284,91 @@ fun V9SecureVaultScreen(
             subView = V9VaultSubView.IMPORT_CHOICE
         }
     }
+    // Register all ActivityResult launchers directly at Composable top level with safe fallbacks for Android 13+.
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia(), picked)
+    val imageDocPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), picked)
+    val imageGetContentPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent(), picked)
     val docPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), picked)
     val anyFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), picked)
+    val fileGetContentPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (pendingGetContentForBackup) {
+            handleBackupUriPicked(uri)
+        } else {
+            picked(uri)
+        }
+    }
+
+    fun describeLauncherError(error: Throwable): String {
+        val detail = error.localizedMessage?.takeIf { it.isNotBlank() }
+        val kind = error.javaClass.simpleName
+        return if (detail != null) "$kind: $detail" else kind
+    }
 
     fun launchPickerSafely(action: () -> Unit) {
         isExternalLauncherActive = true
         lastInteractionMs = System.currentTimeMillis()
-        runCatching(action).onFailure { error ->
+        try {
+            action()
+        } catch (error: ActivityNotFoundException) {
             isExternalLauncherActive = false
+            pendingGetContentForBackup = false
+            Log.e(VAULT_LOG_TAG, "No activity found to handle vault picker intent", error)
+            val reason = describeLauncherError(error)
             statusMessage = if (isArabic) {
-                "تعذّر فتح منتقي الملفات أو الصور: ${error.message ?: ""}"
+                "تعذّر فتح منتقي الملفات أو الصور ($reason)."
             } else {
-                "Could not open the system picker: ${error.message ?: ""}"
+                "Could not open the system picker ($reason)."
             }
+        } catch (error: SecurityException) {
+            isExternalLauncherActive = false
+            pendingGetContentForBackup = false
+            Log.e(VAULT_LOG_TAG, "SecurityException while launching vault picker", error)
+            val reason = describeLauncherError(error)
+            statusMessage = if (isArabic) {
+                "تم رفض صلاحية فتح المنتقي ($reason)."
+            } else {
+                "Permission denied while opening the picker ($reason)."
+            }
+        } catch (error: Exception) {
+            isExternalLauncherActive = false
+            pendingGetContentForBackup = false
+            Log.e(VAULT_LOG_TAG, "Unexpected error while launching vault picker", error)
+            val reason = describeLauncherError(error)
+            statusMessage = if (isArabic) {
+                "تعذّر فتح منتقي الملفات أو الصور ($reason)."
+            } else {
+                "Could not open the system picker ($reason)."
+            }
+        }
+    }
+
+    fun launchPickerChain(label: String, vararg attempts: () -> Unit) {
+        isExternalLauncherActive = true
+        lastInteractionMs = System.currentTimeMillis()
+        var lastError: Throwable? = null
+        for ((index, attempt) in attempts.withIndex()) {
+            try {
+                attempt()
+                return
+            } catch (error: ActivityNotFoundException) {
+                lastError = error
+                Log.w(VAULT_LOG_TAG, "$label attempt ${index + 1} unavailable (${error.javaClass.simpleName}), trying fallback", error)
+            } catch (error: SecurityException) {
+                lastError = error
+                Log.w(VAULT_LOG_TAG, "$label attempt ${index + 1} denied (${error.javaClass.simpleName}), trying fallback", error)
+            } catch (error: Exception) {
+                lastError = error
+                Log.w(VAULT_LOG_TAG, "$label attempt ${index + 1} failed (${error.javaClass.simpleName}), trying fallback", error)
+            }
+        }
+        isExternalLauncherActive = false
+        pendingGetContentForBackup = false
+        val reason = lastError?.let(::describeLauncherError) ?: "No compatible picker app"
+        Log.e(VAULT_LOG_TAG, "$label: all picker attempts failed ($reason)", lastError)
+        statusMessage = if (isArabic) {
+            "تعذّر فتح منتقي الملفات أو الصور ($reason)."
+        } else {
+            "Could not open the system picker ($reason)."
         }
     }
 
@@ -460,7 +545,12 @@ fun V9SecureVaultScreen(
                                             fontSize = 12.sp,
                                             modifier = Modifier
                                                 .minimumInteractiveComponentSize()
-                                                .clickable { searchQuery = "" }
+                                                .clip(V9ChipShape)
+                                                .clickable(
+                                                    interactionSource = remember { MutableInteractionSource() },
+                                                    indication = null,
+                                                    onClick = { searchQuery = "" }
+                                                )
                                                 .padding(horizontal = 6.dp, vertical = 4.dp)
                                         )
                                     }
@@ -646,11 +736,17 @@ fun V9SecureVaultScreen(
                             subtitle = if (isArabic) "منتقي صور Android الآمن دون صلاحيات تخزين شاملة" else "Zero-permission Android Photo Picker",
                             onClick = {
                                 subView = V9VaultSubView.MAIN
-                                launchPickerSafely {
-                                    imagePicker.launch(
-                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                    )
-                                }
+                                pendingGetContentForBackup = false
+                                launchPickerChain(
+                                    "image_picker",
+                                    {
+                                        imagePicker.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    },
+                                    { imageDocPicker.launch(arrayOf("image/*")) },
+                                    { imageGetContentPicker.launch("image/*") }
+                                )
                             }
                         )
                     }
@@ -661,9 +757,13 @@ fun V9SecureVaultScreen(
                             subtitle = if (isArabic) "تشفير ومعاينة ملفات PDF والنصوص داخل التطبيق" else "Encrypt and preview PDFs or notes in-app",
                             onClick = {
                                 subView = V9VaultSubView.MAIN
-                                launchPickerSafely {
-                                    docPicker.launch(arrayOf("application/pdf", "text/*"))
-                                }
+                                pendingGetContentForBackup = false
+                                launchPickerChain(
+                                    "pdf_doc_picker",
+                                    { docPicker.launch(arrayOf("application/pdf", "text/plain", "text/*")) },
+                                    { fileGetContentPicker.launch("application/pdf") },
+                                    { fileGetContentPicker.launch("*/*") }
+                                )
                             }
                         )
                     }
@@ -674,9 +774,12 @@ fun V9SecureVaultScreen(
                             subtitle = if (isArabic) "تشفير أي ملف عبر مدير ملفات Android" else "Encrypt any file via Android file picker",
                             onClick = {
                                 subView = V9VaultSubView.MAIN
-                                launchPickerSafely {
-                                    anyFilePicker.launch(arrayOf("*/*"))
-                                }
+                                pendingGetContentForBackup = false
+                                launchPickerChain(
+                                    "any_file_picker",
+                                    { anyFilePicker.launch(arrayOf("*/*")) },
+                                    { fileGetContentPicker.launch("*/*") }
+                                )
                             }
                         )
                     }
@@ -986,9 +1089,17 @@ fun V9SecureVaultScreen(
                             badge = if (isArabic) "استيراد" else "Restore",
                             onClick = if (!busy) {
                                 {
-                                    launchPickerSafely {
-                                        backupImportLauncher.launch(arrayOf("*/*"))
-                                    }
+                                    launchPickerChain(
+                                        "backup_import_picker",
+                                        {
+                                            pendingGetContentForBackup = false
+                                            backupImportLauncher.launch(arrayOf("application/octet-stream", "*/*"))
+                                        },
+                                        {
+                                            pendingGetContentForBackup = true
+                                            fileGetContentPicker.launch("*/*")
+                                        }
+                                    )
                                 }
                             } else null,
                             modifier = Modifier.testTag("v9_vault_backup_restore")
@@ -1033,7 +1144,12 @@ fun V9SecureVaultScreen(
                                     fontSize = 12.sp,
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
-                                        .clickable { showBackupPassword = !showBackupPassword }
+                                        .clip(V9ChipShape)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            onClick = { showBackupPassword = !showBackupPassword }
+                                        )
                                         .padding(horizontal = 6.dp, vertical = 4.dp)
                                 )
                             },
@@ -1126,7 +1242,12 @@ fun V9SecureVaultScreen(
                                     fontSize = 12.sp,
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
-                                        .clickable { showRestorePassword = !showRestorePassword }
+                                        .clip(V9ChipShape)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            onClick = { showRestorePassword = !showRestorePassword }
+                                        )
                                         .padding(horizontal = 6.dp, vertical = 4.dp)
                                 )
                             },
@@ -1562,12 +1683,25 @@ private fun decodeSampledBitmap(bytes: ByteArray, maxDimPx: Int): Bitmap? {
 }
 
 private fun readV9VaultName(context: Context, uri: Uri): String {
-    val name = runCatching {
+    val name = try {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) cursor.getString(index) else null
+            } else {
+                null
+            }
         }
-    }.getOrNull()
-    return name?.takeIf { it.isNotBlank() }?.take(240) ?: "vault-item"
+    } catch (error: SecurityException) {
+        Log.w(VAULT_LOG_TAG, "Cannot query display name for URI due to SecurityException", error)
+        null
+    } catch (error: Exception) {
+        Log.w(VAULT_LOG_TAG, "Failed to query display name for URI", error)
+        null
+    }
+    return name?.takeIf { it.isNotBlank() }?.take(240)
+        ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }?.take(240)
+        ?: "vault-item"
 }
 
 private fun safeV9ExportName(name: String): String =

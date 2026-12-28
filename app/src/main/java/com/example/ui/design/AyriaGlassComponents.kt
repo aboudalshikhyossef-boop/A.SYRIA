@@ -4,8 +4,10 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,6 +21,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -53,6 +57,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -296,10 +301,23 @@ fun GlassButton(
     level: GlassLevel = GlassLevel.Elevated,
     content: @Composable RowScope.() -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && enabled) 0.96f else 1f,
+        label = "glass_btn_scale"
+    )
     GlassSurface(
         modifier = modifier
             .heightIn(min = 48.dp)
-            .clickable(enabled = enabled, onClick = onClick),
+            .graphicsLayer(scaleX = scale, scaleY = scale)
+            .clip(AyriaDesignTokens.Corners.control)
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
         shape = AyriaDesignTokens.Corners.control,
         level = if (enabled) level else GlassLevel.Subtle
     ) {
@@ -323,6 +341,12 @@ fun GlassChip(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && enabled) 0.95f else 1f,
+        label = "glass_chip_scale"
+    )
     Box(
         modifier = modifier.heightIn(min = 48.dp),
         contentAlignment = Alignment.Center
@@ -330,8 +354,14 @@ fun GlassChip(
         GlassSurface(
             modifier = Modifier
                 .height(36.dp)
+                .graphicsLayer(scaleX = scale, scaleY = scale)
                 .clip(AyriaDesignTokens.Corners.pill)
-                .clickable(enabled = enabled, onClick = onClick),
+                .clickable(
+                    enabled = enabled,
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = onClick
+                ),
             shape = AyriaDesignTokens.Corners.pill,
             level = if (selected && enabled) GlassLevel.Elevated else GlassLevel.Subtle
         ) {

@@ -302,10 +302,11 @@ fun V9BackDropButton(
         modifier = modifier
             .size(48.dp)
             .semantics { contentDescription = if (isArabic) "رجوع" else "Back" }
-            .testTag("v9_back_button")
-            .clickable(role = Role.Button, onClick = onClick),
+            .testTag("v9_back_button"),
         shape = V9DropShape,
-        borderWidth = 1.1.dp
+        borderWidth = 1.1.dp,
+        onClick = onClick,
+        pressScale = 0.95f
     ) {
         Canvas(modifier = Modifier.size(22.dp)) {
             val w = size.width
@@ -402,27 +403,24 @@ fun V9PageRowCard(
     val palette = LocalV9Palette.current
     val haptic = LocalHapticFeedback.current
     val activeTint = if (isChecked) palette.b.copy(alpha = 0.10f) else null
-    val clickableMod = if (onClick != null) {
-        Modifier.clickable(
-            role = Role.Button,
-            onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
-            }
-        )
-    } else {
-        Modifier
-    }
 
     V9GlassSurface(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(clickableMod),
+        modifier = modifier.fillMaxWidth(),
         shape = V9RowShape,
         borderWidth = 1.15.dp,
         bottomGlowColor = if (isChecked) palette.b else null,
         activeTintColor = activeTint,
-        contentAlignment = Alignment.CenterStart
+        contentAlignment = Alignment.CenterStart,
+        onClick = if (onClick != null) {
+            {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            }
+        } else {
+            null
+        },
+        clickRole = Role.Button,
+        pressScale = 0.975f
     ) {
         Column(
             modifier = Modifier
@@ -800,19 +798,17 @@ fun V9FilterChip(
     val palette = LocalV9Palette.current
     val haptic = LocalHapticFeedback.current
     V9GlassSurface(
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .clickable(
-                role = Role.Tab,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onClick()
-                }
-            ),
+        modifier = modifier.heightIn(min = 48.dp),
         shape = V9ChipShape,
         borderWidth = 1.05.dp,
         activeTintColor = if (selected) palette.b.copy(alpha = 0.20f) else null,
-        bottomGlowColor = if (selected) palette.b else palette.a.copy(alpha = 0.4f)
+        bottomGlowColor = if (selected) palette.b else palette.a.copy(alpha = 0.4f),
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
+        clickRole = Role.Tab,
+        pressScale = 0.95f
     ) {
         Text(
             text = label,
@@ -840,20 +836,18 @@ fun V9ActionPill(
     val palette = LocalV9Palette.current
     val haptic = LocalHapticFeedback.current
     V9GlassSurface(
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .clickable(
-                enabled = enabled,
-                role = Role.Button,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onClick()
-                }
-            ),
+        modifier = modifier.heightIn(min = 48.dp),
         shape = V9ChipShape,
         borderWidth = 1.15.dp,
         activeTintColor = if (isActive && enabled) palette.a.copy(alpha = 0.28f) else null,
-        bottomGlowColor = if (isActive && enabled) palette.b else null
+        bottomGlowColor = if (isActive && enabled) palette.b else null,
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
+        clickEnabled = enabled,
+        clickRole = Role.Button,
+        pressScale = 0.95f
     ) {
         Text(
             text = label,

@@ -67,14 +67,14 @@ data class V9Palette(
         val Emerald = V9Palette(
             themeKey = "emerald",
             isAmber = false,
-            bg = Color(0xFF061A16),
-            a = Color(0xFF149674),
-            b = Color(0xFF56E6B8),
-            c = Color(0xFF1B6B7A),
-            ink = Color(0xFFD8F7EE),
-            soft = Color(0xFF93C9BB),
-            t1 = Color(0xFFEEFFF9),
-            t2 = Color(0xFF6CE2C1)
+            bg = Color(0xFF072E28),
+            a = Color(0xFF12806A),
+            b = Color(0xFF1FD6A8),
+            c = Color(0xFFE8C170),
+            ink = Color(0xFFF5FFE8),
+            soft = Color(0xFFC2D9CA),
+            t1 = Color(0xFFF5FFE8),
+            t2 = Color(0xFFE8C170)
         )
 
         fun forTheme(isAmber: Boolean): V9Palette = if (isAmber) Amber else Cobalt
@@ -93,7 +93,7 @@ data class V9Palette(
 
         fun displayName(themeKey: String?, isArabic: Boolean): String = when (themeKey?.lowercase()) {
             "amber" -> if (isArabic) "العنبر" else "Amber"
-            "emerald" -> if (isArabic) "الزمرد الليلي" else "Emerald Night"
+            "emerald" -> if (isArabic) "الزمرد" else "Emerald"
             else -> if (isArabic) "الكوبالت" else "Cobalt"
         }
     }

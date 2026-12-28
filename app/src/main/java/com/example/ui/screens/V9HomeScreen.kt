@@ -5,6 +5,8 @@ import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -14,6 +16,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -70,6 +75,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.adaptive.LocalAdaptiveConfig
+import com.example.security.LocalPrivacyRadar
+import com.example.security.PrivacyRadarPrefs
+import com.example.security.PrivacyRadarReport
+import com.example.security.PrivacyRiskTag
 import com.example.ui.brand.AyriaColors
 import com.example.ui.v9.LocalV9Palette
 import com.example.ui.v9.ProvideV9Theme
@@ -170,6 +179,15 @@ fun V9HomeScreen(
     var isScanning by remember { mutableStateOf(false) }
     var toastMessage by remember { mutableStateOf<String?>(null) }
 
+    // 100% local Privacy Radar state
+    var showDisclosure by remember { mutableStateOf(false) }
+    var radarReport by remember { mutableStateOf<PrivacyRadarReport?>(null) }
+    var selectedRadarTag by remember { mutableStateOf<PrivacyRiskTag?>(null) }
+    var showAllFlaggedApps by remember { mutableStateOf(false) }
+    var lastRadarScanMs by remember(context) {
+        mutableLongStateOf(PrivacyRadarPrefs.getLastScanEpochMs(context))
+    }
+
     fun showToast(message: String) {
         toastMessage = message
     }
@@ -192,7 +210,11 @@ fun V9HomeScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    BackHandler(enabled = isScreenActive && selectedTabIndex != 0) {
+    BackHandler(enabled = isScreenActive && showDisclosure) {
+        showDisclosure = false
+    }
+
+    BackHandler(enabled = isScreenActive && !showDisclosure && selectedTabIndex != 0) {
         selectedTabIndex = 0
     }
 
@@ -215,28 +237,33 @@ fun V9HomeScreen(
         )
     }
 
-    fun handleLanternScan() {
+    fun executeLocalRadarAudit() {
         if (isScanning) return
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         isScanning = true
         scope.launch {
-            delay(650)
-            val now = System.currentTimeMillis()
+            val report = LocalPrivacyRadar.runAudit(context, isArabic)
+            val now = report.scannedAtEpochMs
             deviceSecure = isDeviceSecureNow()
             lastCheckMs = now
+            lastRadarScanMs = now
             homePrefs.edit().putLong(V9_KEY_LAST_CHECK_MS, now).apply()
+            radarReport = report
+            selectedRadarTag = null
+            showAllFlaggedApps = false
             isScanning = false
-            val updated = evaluateLocalSecurityPosture(
-                deviceScreenLockSecure = deviceSecure,
-                appPinEnabled = appPinEnabled,
-                networkValidated = hasInternet,
-                apiKeyConfigured = customApiKey.isNotBlank(),
-                lastCheckEpochMs = now,
-                isArabic = isArabic
-            )
-            showToast(updated.summaryToast)
-            onOpenRoute("posture")
+            showToast(report.verdictTitle(isArabic))
         }
+    }
+
+    fun handleLanternScan() {
+        if (isScanning) return
+        if (!PrivacyRadarPrefs.hasAcceptedDisclosure(context)) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            showDisclosure = true
+            return
+        }
+        executeLocalRadarAudit()
     }
 
     fun handleRowAction(action: String) {
@@ -254,7 +281,6 @@ fun V9HomeScreen(
             "checklist" -> onOpenRoute("checklist")
             "posture" -> onOpenRoute("posture")
             "glossary" -> onOpenRoute("glossary")
-            "adaptive_feedback" -> onOpenRoute("adaptive_feedback")
             "about" -> onOpenRoute("about")
             "network_info" -> {
                 val msg = if (isArabic) {
@@ -415,11 +441,6 @@ fun V9HomeScreen(
                     if (isArabic) "تغيير اللغة والمفتاح والإعدادات" else "Change language, alerts, and keys"
                 ),
                 V9HomeRowItem(
-                    "set_customize", "adaptive_feedback", V9IconType.SPARK,
-                    if (isArabic) "تخصيص الواجهة" else "UI Customizer",
-                    if (isArabic) "اقتراح تعديلات للواجهة" else "Suggest interface adjustments"
-                ),
-                V9HomeRowItem(
                     "set_about", "about", V9IconType.INFO,
                     if (isArabic) "حول التطبيق" else "About App",
                     if (isArabic) "معلومات A.SYRIA" else "About A.SYRIA"
@@ -495,16 +516,14 @@ fun V9HomeScreen(
                                 .semantics {
                                     contentDescription = if (isArabic) "قفل التطبيق" else "Lock app"
                                 }
-                                .testTag("v9_home_lock_button")
-                                .clickable(
-                                    role = Role.Button,
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        if (appPinEnabled) onLockApp() else onOpenRoute("app_lock")
-                                    }
-                                ),
+                                .testTag("v9_home_lock_button"),
                             shape = V9DropShape,
-                            borderWidth = 1.1.dp
+                            borderWidth = 1.1.dp,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                if (appPinEnabled) onLockApp() else onOpenRoute("app_lock")
+                            },
+                            pressScale = 0.95f
                         ) {
                             V9GlassIcon(
                                 type = V9IconType.LOCK,
@@ -533,19 +552,136 @@ fun V9HomeScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             if (tabIdx == 0) {
+                                val report = radarReport
+                                val hallTitle = when {
+                                    isScanning -> if (isArabic) "جارٍ الفحص المحلي..." else "Scanning locally..."
+                                    report != null -> report.verdictTitle(isArabic)
+                                    else -> if (isArabic) "رادار الخصوصية المحلي" else "Local Privacy Radar"
+                                }
+                                val hallSubtitle = when {
+                                    isScanning -> if (isArabic) {
+                                        "يُفحص داخل الهاتف فقط دون رفع أي بيانات"
+                                    } else {
+                                        "Checking on-device only — zero data uploaded"
+                                    }
+                                    report != null -> LocalPrivacyRadar.formatScanTimestamp(report.scannedAtEpochMs, isArabic)
+                                    lastRadarScanMs > 0L -> LocalPrivacyRadar.formatScanTimestamp(lastRadarScanMs, isArabic)
+                                    else -> if (isArabic) "100% محلي داخل جهازك · صفر بيانات تغادر هاتفك" else "100% local on-device · zero data leaves your phone"
+                                }
+
                                 // Hero hanging lantern hall (`.hall`)
                                 item(key = "home_hall") {
                                     V9HomeLanternHall(
                                         isArabic = isArabic,
                                         isScanning = isScanning,
-                                        statusTitle = if (isScanning) {
-                                            if (isArabic) "جارٍ التحقق..." else "Checking..."
-                                        } else {
-                                            posture.title
-                                        },
-                                        statusSubtitle = posture.subtitle,
+                                        isProtected = report?.isProtected ?: true,
+                                        statusTitle = hallTitle,
+                                        statusSubtitle = hallSubtitle,
                                         onScanTap = ::handleLanternScan
                                     )
+                                }
+
+                                if (report != null) {
+                                    item(key = "radar_summary") {
+                                        V9RadarSummaryCard(
+                                            report = report,
+                                            selectedTag = selectedRadarTag,
+                                            isArabic = isArabic,
+                                            onSelectTag = { tag ->
+                                                selectedRadarTag = tag
+                                                showAllFlaggedApps = false
+                                            },
+                                            onOpenFullPosture = { onOpenRoute("posture") }
+                                        )
+                                    }
+
+                                    item(key = "radar_hygiene") {
+                                        V9RadarHygieneCard(
+                                            checks = report.hygieneChecks,
+                                            isArabic = isArabic
+                                        )
+                                    }
+
+                                    val filteredApps = if (selectedRadarTag == null) {
+                                        report.flaggedApps
+                                    } else {
+                                        report.flaggedApps.filter { selectedRadarTag in it.tags }
+                                    }
+                                    val visibleApps = if (showAllFlaggedApps) filteredApps else filteredApps.take(8)
+
+                                    if (visibleApps.isNotEmpty()) {
+                                        item(key = "radar_apps_header") {
+                                            Text(
+                                                text = if (isArabic) {
+                                                    "التطبيقات المرصودة (${filteredApps.size})"
+                                                } else {
+                                                    "Flagged apps (${filteredApps.size})"
+                                                },
+                                                color = palette.t2,
+                                                fontFamily = V9Fonts.Alexandria,
+                                                fontWeight = FontWeight.Medium,
+                                                fontSize = 12.sp,
+                                                modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp)
+                                            )
+                                        }
+
+                                        items(
+                                            items = visibleApps,
+                                            key = { "radar_app_${it.packageName}" }
+                                        ) { flaggedApp ->
+                                            V9FlaggedAppRow(
+                                                app = flaggedApp,
+                                                isArabic = isArabic,
+                                                onClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    val opened = LocalPrivacyRadar.openAppInfoSettings(
+                                                        context,
+                                                        flaggedApp.packageName
+                                                    )
+                                                    if (!opened) {
+                                                        showToast(
+                                                            if (isArabic) "تعذّر فتح إعدادات هذا التطبيق"
+                                                            else "Could not open app settings"
+                                                        )
+                                                    }
+                                                },
+                                                modifier = Modifier.testTag("v9_radar_app_${flaggedApp.packageName}")
+                                            )
+                                        }
+
+                                        if (!showAllFlaggedApps && filteredApps.size > 8) {
+                                            item(key = "radar_show_more") {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clip(V9PillButtonShape)
+                                                        .clickable(
+                                                            interactionSource = remember { MutableInteractionSource() },
+                                                            indication = null,
+                                                            role = Role.Button,
+                                                            onClick = { showAllFlaggedApps = true }
+                                                        )
+                                                        .background(palette.b.copy(alpha = 0.12f))
+                                                        .border(1.dp, palette.b.copy(alpha = 0.35f), V9PillButtonShape)
+                                                        .heightIn(min = 48.dp)
+                                                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(
+                                                        text = if (isArabic) {
+                                                            "عرض بقية التطبيقات (${filteredApps.size - 8})"
+                                                        } else {
+                                                            "Show remaining apps (${filteredApps.size - 8})"
+                                                        },
+                                                        color = palette.ink,
+                                                        fontFamily = V9Fonts.Alexandria,
+                                                        fontWeight = FontWeight.Medium,
+                                                        fontSize = 12.sp
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
 
                                 // 3 signature glass niches (`.niches`: Security, Assistant, Library)
@@ -627,6 +763,23 @@ fun V9HomeScreen(
                     onSelectTab = { selectedTabIndex = it },
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
+
+                // First-use Arabic RTL transparency disclosure before auditing installed apps
+                AnimatedVisibility(
+                    visible = showDisclosure,
+                    enter = fadeIn(tween(220)),
+                    exit = fadeOut(tween(180))
+                ) {
+                    V9PrivacyDisclosureOverlay(
+                        isArabic = isArabic,
+                        onAcceptAndScan = {
+                            PrivacyRadarPrefs.setDisclosureAccepted(context, true)
+                            showDisclosure = false
+                            executeLocalRadarAudit()
+                        },
+                        onDismiss = { showDisclosure = false }
+                    )
+                }
             }
         }
     }
@@ -636,6 +789,7 @@ fun V9HomeScreen(
 private fun V9HomeLanternHall(
     isArabic: Boolean,
     isScanning: Boolean,
+    isProtected: Boolean,
     statusTitle: String,
     statusSubtitle: String,
     onScanTap: () -> Unit
@@ -649,24 +803,54 @@ private fun V9HomeLanternHall(
         horizontalArrangement = Arrangement.spacedBy(20.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        V9HangingLantern(
-            isLit = true,
-            extraDrop = 14f,
-            width = 96.dp,
-            onTap = onScanTap,
+        Box(
             modifier = Modifier
-                .align(Alignment.Top)
-                .semantics {
-                    contentDescription = if (isArabic) "افحص الآن" else "Inspect now"
-                }
-                .testTag("v9_home_lantern_scan")
-        )
+                .size(width = 114.dp, height = 198.dp)
+                .align(Alignment.Top),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            V9LanternRadarPulse(
+                isScanning = isScanning,
+                isProtected = isProtected,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(112.dp)
+                    .padding(top = 18.dp)
+            )
+            V9HangingLantern(
+                isLit = true,
+                extraDrop = 14f,
+                width = 96.dp,
+                onTap = onScanTap,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .semantics {
+                        contentDescription = if (isArabic) "افحص الآن" else "Inspect now"
+                    }
+                    .testTag("v9_home_lantern_scan")
+            )
+        }
 
+        val textInteraction = remember { MutableInteractionSource() }
+        val textPressed by textInteraction.collectIsPressedAsState()
+        val textScale by animateFloatAsState(
+            targetValue = if (textPressed) 0.97f else 1f,
+            animationSpec = spring(stiffness = 520f, dampingRatio = 0.72f),
+            label = "v9_hall_text_scale"
+        )
         Column(
             modifier = Modifier
                 .weight(1f)
-                .clickable(role = Role.Button, onClick = onScanTap)
-                .padding(vertical = 8.dp),
+                .graphicsLayer(scaleX = textScale, scaleY = textScale)
+                .clip(RoundedCornerShape(20.dp))
+                .clickable(
+                    interactionSource = textInteraction,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onScanTap
+                )
+                .background(if (textPressed) palette.b.copy(alpha = 0.08f) else Color.Transparent)
+                .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.Center
         ) {
             V9GradientText(
@@ -711,11 +895,11 @@ private fun V9NicheCard(
 ) {
     val palette = LocalV9Palette.current
     V9GlassSurface(
-        modifier = modifier
-            .height(132.dp)
-            .clickable(role = Role.Button, onClick = onClick),
+        modifier = modifier.height(132.dp),
         shape = V9NicheShape,
-        borderWidth = 1.2.dp
+        borderWidth = 1.2.dp,
+        onClick = onClick,
+        pressScale = 0.95f
     ) {
         Column(
             modifier = Modifier
@@ -750,12 +934,13 @@ private fun V9GlassRowCard(
 ) {
     val palette = LocalV9Palette.current
     V9GlassSurface(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick),
+        modifier = modifier.fillMaxWidth(),
         shape = V9RowShape,
         borderWidth = 1.15.dp,
-        contentAlignment = Alignment.CenterStart
+        contentAlignment = Alignment.CenterStart,
+        onClick = onClick,
+        pressScale = 0.975f,
+        useBackdropBlur = false
     ) {
         Row(
             modifier = Modifier

@@ -100,18 +100,18 @@ internal object AyriaColors {
     )
 
     private val emerald = Palette(
-        abyss = Color(0xFF061A16),
-        deep = Color(0xFF0B2923),
-        ocean = Color(0xFF103A33),
-        panel = Color(0xFF164C42),
-        teal = Color(0xFF56E6B8),
-        glacier = Color(0xFFD8F7EE),
-        ion = Color(0xFF149674),
-        pearl = Color(0xFFEEFFF9),
-        muted = Color(0xFF93C9BB),
-        dim = Color(0xFF5B9184),
-        line = Color(0x4556E6B8),
-        glass = Color(0x2220B48D)
+        abyss = Color(0xFF072E28),
+        deep = Color(0xFF0A3A32),
+        ocean = Color(0xFF104B40),
+        panel = Color(0xFF155D50),
+        teal = Color(0xFF1FD6A8),
+        glacier = Color(0xFFF5FFE8),
+        ion = Color(0xFFE8C170),
+        pearl = Color(0xFFF5FFE8),
+        muted = Color(0xFFC2D9CA),
+        dim = Color(0xFF7EA999),
+        line = Color(0x45E8C170),
+        glass = Color(0x221FD6A8)
     )
 
     @Volatile private var active = blue

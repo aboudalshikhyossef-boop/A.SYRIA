@@ -7,10 +7,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
@@ -353,6 +356,18 @@ fun V9AstrolabeDial(
                 val cy = discCenterY - (cos(rad) * orbitRadiusPx).toFloat()
 
                 val tabLabel = if (isArabic) tab.labelAr else tab.labelEn
+                val interactionSource = remember { MutableInteractionSource() }
+                val isTabPressed by interactionSource.collectIsPressedAsState()
+                val pressScale by animateFloatAsState(
+                    targetValue = if (isTabPressed && isVisible) 0.95f else 1f,
+                    animationSpec = spring(dampingRatio = 0.62f, stiffness = 520f),
+                    label = "v9_tab_press_$idx"
+                )
+                val pressGlow by animateColorAsState(
+                    targetValue = if (isTabPressed && isVisible) palette.b.copy(alpha = 0.24f) else Color.Transparent,
+                    animationSpec = tween(120),
+                    label = "v9_tab_glow_$idx"
+                )
 
                 Box(
                     modifier = Modifier
@@ -363,7 +378,7 @@ fun V9AstrolabeDial(
                             )
                         }
                         .size(btnSizeDp)
-                        .scale(animatedScale)
+                        .scale(animatedScale * pressScale)
                         .alpha(animatedAlpha)
                         .clip(CircleShape)
                         .then(
@@ -378,6 +393,7 @@ fun V9AstrolabeDial(
                                 Modifier
                             }
                         )
+                        .background(pressGlow)
                         .semantics {
                             contentDescription = tabLabel
                             selected = isSelected
@@ -385,6 +401,8 @@ fun V9AstrolabeDial(
                         .testTag("v9_dial_tab_$idx")
                         .clickable(
                             enabled = isVisible,
+                            interactionSource = interactionSource,
+                            indication = null,
                             role = Role.Tab,
                             onClick = {
                                 if (!isSelected) {

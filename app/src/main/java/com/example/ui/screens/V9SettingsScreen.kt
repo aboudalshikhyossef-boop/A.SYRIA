@@ -45,7 +45,6 @@ fun V9SettingsScreen(
     viewModel: DashboardViewModel,
     onClose: () -> Unit,
     onOpenAbout: () -> Unit,
-    onOpenCustomize: () -> Unit,
     onOpenAppLock: () -> Unit
 ) {
     val context = LocalContext.current
@@ -222,26 +221,42 @@ fun V9SettingsScreen(
             )
         }
         item(key = "motion_toggle") {
+            val reducedMotion = !uiConfig.animationsEnabled
             V9PageRowCard(
                 icon = V9IconType.SPARK,
-                title = if (isArabic) "الحركات والإطارات المتدرجة" else "Glass motion & ripples",
-                subtitle = if (uiConfig.animationsEnabled) {
-                    if (isArabic) "مفعّلة · حركة هادئة وتموجات لمس" else "Enabled · slow shimmer & ripples"
+                title = if (isArabic) "تقليل الحركة" else "Reduced motion",
+                subtitle = if (reducedMotion) {
+                    if (isArabic) "مفعّل · واجهة هادئة وتوفير للبطارية" else "On · calmer glass and battery saving"
                 } else {
-                    if (isArabic) "متوقفة · سكون كامل وتوفير للبطارية" else "Paused · calm static glass"
+                    if (isArabic) "متوقف · حركة هادئة وتفاعلات سلسة" else "Off · smooth ambient motion"
                 },
-                isChecked = uiConfig.animationsEnabled,
-                onClick = {
-                    val next = !uiConfig.animationsEnabled
-                    applySingleSetting(
-                        key = "animationsEnabled",
-                        value = next.toString(),
-                        label = "Glass motion",
-                        preview = "Toggles ambient animations and ripples"
-                    )
-                },
+                isChecked = reducedMotion,
+                onClick = { viewModel.setAnimationsEnabled(reducedMotion) },
                 modifier = Modifier.testTag("v9_settings_motion_toggle")
             )
+        }
+        item(key = "glass_blur_label") {
+            V9SectionLabel(if (isArabic) "كثافة الضبابية الزجاجية" else "Glass blur intensity")
+        }
+        item(key = "glass_blur_buttons") {
+            val isLightBlur = uiConfig.glassBlurIntensity == "light"
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                V9ActionPill(
+                    label = if (isArabic) "قياسي" else "Standard",
+                    isActive = !isLightBlur,
+                    onClick = { viewModel.setGlassBlurIntensity("standard") },
+                    modifier = Modifier.weight(1f).testTag("v9_blur_standard")
+                )
+                V9ActionPill(
+                    label = if (isArabic) "خفيف (أسرع)" else "Light (faster)",
+                    isActive = isLightBlur,
+                    onClick = { viewModel.setGlassBlurIntensity("light") },
+                    modifier = Modifier.weight(1f).testTag("v9_blur_light")
+                )
+            }
         }
         item(key = "clock_format_toggle") {
             V9PageRowCard(
@@ -514,14 +529,6 @@ fun V9SettingsScreen(
 
         item(key = "sec_more") {
             V9SectionLabel(if (isArabic) "إضافي" else "More")
-        }
-        item(key = "open_customize") {
-            V9PageRowCard(
-                icon = V9IconType.SPARK,
-                title = if (isArabic) "تخصيص الواجهة" else "UI Customizer",
-                subtitle = if (isArabic) "اقتراح تعديلات بموافقتك" else "AI-assisted adjustments",
-                onClick = onOpenCustomize
-            )
         }
         item(key = "open_about") {
             V9PageRowCard(

@@ -18,8 +18,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import com.example.adaptive.AdaptiveEngine
-import com.example.adaptive.FeedbackResult
-import com.example.adaptive.FeedbackService
 import com.example.adaptive.UIChange
 import com.example.data.SovereignDataStore
 import com.example.data.AppPinSettingsSnapshot
@@ -249,7 +247,6 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     private val dataStore = SovereignDataStore(application)
       val adaptiveEngine   = AdaptiveEngine(application)
       val uiConfig         = adaptiveEngine.uiConfig
-      private val feedbackService = FeedbackService(application)
       @Volatile
       internal var geminiRepository: GeminiRepository = GeminiRepository()
 
@@ -335,11 +332,6 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
           }
       }
 
-          /** Submit UI-customization feedback using the app's single Gemini API key. */
-      suspend fun submitFeedback(text: String): FeedbackResult {
-          return feedbackService.submitFeedback(text, _customApiKey.value)
-      }
-
       /** Apply a confirmed list of UIChange items via AdaptiveEngine. */
       fun applyUIChanges(changes: List<UIChange>) {
           adaptiveEngine.applyChanges(changes)
@@ -371,6 +363,33 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                       value = enabled.toString(),
                       label = "Automatic visual theme",
                       preview = "Changes the palette at sunrise and evening"
+                  )
+              )
+          )
+      }
+
+      fun setAnimationsEnabled(enabled: Boolean) {
+          adaptiveEngine.applyChanges(
+              listOf(
+                  UIChange(
+                      key = "animationsEnabled",
+                      value = enabled.toString(),
+                      label = "Reduced motion",
+                      preview = "Controls ambient animations and ripples"
+                  )
+              )
+          )
+      }
+
+      fun setGlassBlurIntensity(intensity: String) {
+          val safeIntensity = if (intensity == "light") "light" else "standard"
+          adaptiveEngine.applyChanges(
+              listOf(
+                  UIChange(
+                      key = "glassBlurIntensity",
+                      value = safeIntensity,
+                      label = "Glass blur intensity",
+                      preview = "Switches between standard and light blur"
                   )
               )
           )

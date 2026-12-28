@@ -58,7 +58,11 @@ fun MyApplicationTheme(
         "white"  -> Color(0xFFE0E0E0)
         "red"    -> Color(0xFFFF3D5A)
         "purple" -> Color(0xFFBB86FC)
-        else     -> if (resolvedVisualTheme == "amber") AmberZen else CyberCyan
+        else     -> when (resolvedVisualTheme) {
+            "amber" -> AmberZen
+            "emerald" -> Color(0xFF1FD6A8)
+            else -> CyberCyan
+        }
     }
 
     val accentColor   = parseHex(uiConfig.primaryHex, namedAccent)

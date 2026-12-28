@@ -195,7 +195,7 @@ internal fun evaluateLocalSecurityPosture(
 internal fun sanitizeHomeAction(raw: String): String? = when (raw) {
     "library", "prayer", "resources", "vault", "link_scanner", "app_lock",
     "checklist", "posture", "chat", "academy", "glossary", "settings",
-    "adaptive_feedback", "about", "network_info" -> raw
+    "about", "network_info" -> raw
     else -> null
 }
 

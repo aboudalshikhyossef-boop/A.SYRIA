@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -698,20 +699,18 @@ private fun V9LibraryEntryCard(
     val palette = LocalV9Palette.current
     val haptic = LocalHapticFeedback.current
     V9GlassSurface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(
-                role = Role.Button,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onClick()
-                }
-            ),
+        modifier = Modifier.fillMaxWidth(),
         shape = V9RowShape,
         borderWidth = 1.15.dp,
         bottomGlowColor = if (isFavorite) palette.b else null,
         activeTintColor = if (isFavorite) palette.b.copy(alpha = 0.08f) else null,
-        contentAlignment = Alignment.CenterStart
+        contentAlignment = Alignment.CenterStart,
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
+        clickRole = Role.Button,
+        pressScale = 0.975f
     ) {
         Column(
             modifier = Modifier
@@ -772,12 +771,30 @@ private fun V9LibraryEntryCard(
                         )
                     }
                 }
-                IconButton(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onToggleFavorite()
-                    },
-                    modifier = Modifier.testTag("v9_lib_fav_btn_${item.id}")
+                val favInteraction = remember { MutableInteractionSource() }
+                val favPressed by favInteraction.collectIsPressedAsState()
+                val favScale by animateFloatAsState(
+                    targetValue = if (favPressed) 0.90f else 1f,
+                    animationSpec = spring(dampingRatio = 0.6f, stiffness = 520f),
+                    label = "v9_lib_fav_scale"
+                )
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .graphicsLayer(scaleX = favScale, scaleY = favScale)
+                        .clip(CircleShape)
+                        .background(if (favPressed) palette.b.copy(alpha = 0.16f) else Color.Transparent)
+                        .clickable(
+                            interactionSource = favInteraction,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onToggleFavorite()
+                            }
+                        )
+                        .testTag("v9_lib_fav_btn_${item.id}"),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,

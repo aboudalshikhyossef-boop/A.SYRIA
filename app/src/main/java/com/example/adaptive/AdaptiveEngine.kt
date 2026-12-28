@@ -37,6 +37,7 @@ data class UIConfig(
 
     // ── Animation & Motion ───────────────────────────────────────────────────
     val animationsEnabled: Boolean = true,
+    val glassBlurIntensity: String = "standard", // standard | light
 
     // ── Notifications ────────────────────────────────────────────────────────
     val notificationLevel: String = "normal", // silent | normal | active
@@ -50,7 +51,7 @@ data class UIConfig(
     }
 }
 
-/** Proposed UI change returned by FeedbackService before the user confirms. */
+/** Validated UI configuration change applied via [AdaptiveEngine]. */
 data class UIChange(
     val key: String,
     val value: String,
@@ -96,15 +97,16 @@ class AdaptiveEngine(private val context: Context) {
             "showPrayerTab"     to { v -> v == "true" || v == "false" },
             "showAcademyTab"    to { v -> v == "true" || v == "false" },
             "showStatusBar"     to { v -> v == "true" || v == "false" },
-            // Animation
-            "animationsEnabled" to { v -> v == "true" || v == "false" },
+            // Animation & Glass
+            "animationsEnabled"  to { v -> v == "true" || v == "false" },
+            "glassBlurIntensity" to { v -> v == "standard" || v == "light" },
             // Notifications
             "notificationLevel" to { v -> v in setOf("silent", "normal", "active") },
             // Clock Format
             "is12HourFormat"    to { v -> v == "true" || v == "false" }
         )
 
-        /** Sanitizes persisted values as well as AI-proposed values before Compose consumes them. */
+        /** Sanitizes persisted values before Compose consumes them. */
         internal fun sanitizeConfig(config: UIConfig): UIConfig {
             val defaults = UIConfig()
             return config.copy(
@@ -126,6 +128,8 @@ class AdaptiveEngine(private val context: Context) {
                     ?: defaults.cardStyle,
                 tabStyle = config.tabStyle.takeIf { it in setOf("compact", "normal") }
                     ?: defaults.tabStyle,
+                glassBlurIntensity = config.glassBlurIntensity.takeIf { it == "standard" || it == "light" }
+                    ?: defaults.glassBlurIntensity,
                 notificationLevel = config.notificationLevel.takeIf { it in setOf("silent", "normal", "active") }
                     ?: defaults.notificationLevel
             )
@@ -157,8 +161,9 @@ class AdaptiveEngine(private val context: Context) {
                 "showPrayerTab"     -> updated.copy(showPrayerTab = change.value == "true")
                 "showAcademyTab"    -> updated.copy(showAcademyTab = change.value == "true")
                 "showStatusBar"     -> updated.copy(showStatusBar = change.value == "true")
-                "animationsEnabled" -> updated.copy(animationsEnabled = change.value == "true")
-                "notificationLevel" -> updated.copy(notificationLevel = change.value)
+                "animationsEnabled"  -> updated.copy(animationsEnabled = change.value == "true")
+                "glassBlurIntensity" -> updated.copy(glassBlurIntensity = change.value)
+                "notificationLevel"  -> updated.copy(notificationLevel = change.value)
                 "is12HourFormat"    -> updated.copy(is12HourFormat = change.value == "true")
                 else                -> updated
             }
@@ -194,8 +199,9 @@ class AdaptiveEngine(private val context: Context) {
                 showPrayerTab     = o.optBoolean("showPrayerTab", true),
                 showAcademyTab    = o.optBoolean("showAcademyTab", true),
                 showStatusBar     = o.optBoolean("showStatusBar", true),
-                animationsEnabled = o.optBoolean("animationsEnabled", true),
-                notificationLevel = o.optString("notificationLevel", "normal"),
+                animationsEnabled  = o.optBoolean("animationsEnabled", true),
+                glassBlurIntensity = o.optString("glassBlurIntensity", "standard"),
+                notificationLevel  = o.optString("notificationLevel", "normal"),
                 is12HourFormat    = o.optBoolean("is12HourFormat", false)
             ))
         } catch (e: Exception) { UIConfig() }
@@ -217,8 +223,9 @@ class AdaptiveEngine(private val context: Context) {
             put("showPrayerTab",     config.showPrayerTab)
             put("showAcademyTab",    config.showAcademyTab)
             put("showStatusBar",     config.showStatusBar)
-            put("animationsEnabled", config.animationsEnabled)
-            put("notificationLevel", config.notificationLevel)
+            put("animationsEnabled",  config.animationsEnabled)
+            put("glassBlurIntensity", config.glassBlurIntensity)
+            put("notificationLevel",  config.notificationLevel)
             put("is12HourFormat",    config.is12HourFormat)
         }.toString()
         prefs.edit().putString(KEY_CONFIG, json).apply()

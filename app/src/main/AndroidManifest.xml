@@ -18,6 +18,23 @@
     <!-- Haptic feedback -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Local Wi-Fi encryption check only (does not read SSID, BSSID, or location) -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+
+    <!--
+        Google Play Console Declaration (QUERY_ALL_PACKAGES):
+        Core privacy/security feature ("رادار الخصوصية المحلي" / Local Privacy Radar).
+        Used strictly on-device when the user explicitly taps the Qandil lantern after
+        accepting the first-use transparency disclosure. Enumerates user-installed apps
+        to audit granted sensitive permissions (Camera, Microphone, Location, Contacts,
+        SMS, Overlay), active Accessibility services, and sideloaded install sources so
+        the user can jump directly to Android App Info to review or revoke access.
+        Zero package lists, permissions, or diagnostics ever leave the device.
+    -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"

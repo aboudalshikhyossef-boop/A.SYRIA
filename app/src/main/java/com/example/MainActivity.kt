@@ -47,7 +47,6 @@ import com.example.ui.screens.AppPinSettingsScreen
 import com.example.ui.screens.V9AboutScreen
 import com.example.ui.screens.V9AcademyScreen
 import com.example.ui.screens.V9ChecklistScreen
-import com.example.ui.screens.V9FeedbackScreen
 import com.example.ui.screens.V9GeminiChatScreen
 import com.example.ui.screens.V9GlossaryScreen
 import com.example.ui.screens.V9HomeScreen
@@ -492,7 +491,6 @@ class MainActivity : FragmentActivity() {
                             currentRoute == "checklist" ||
                             currentRoute == "posture" ||
                             currentRoute == "link_scanner" ||
-                            currentRoute == "adaptive_feedback" ||
                             currentRoute == "app_lock"
                         if (showingHtmlStartup != isHtmlStartup) {
                             showingHtmlStartup = isHtmlStartup
@@ -792,7 +790,6 @@ class MainActivity : FragmentActivity() {
                                                     viewModel = vm,
                                                     onClose = { activeTab = "home"; vm.setSettingsOpen(false) },
                                                     onOpenAbout = { navController.navigate("about") { launchSingleTop = true } },
-                                                    onOpenCustomize = { navController.navigate("adaptive_feedback") { launchSingleTop = true } },
                                                     onOpenAppLock = { navController.navigate("app_lock") { launchSingleTop = true } }
                                                 )
                                             }
@@ -840,14 +837,6 @@ class MainActivity : FragmentActivity() {
                                     onOpenChecklist = {
                                         navController.navigate("checklist") { launchSingleTop = true }
                                     }
-                                )
-                            }
-                            composable("adaptive_feedback") {
-                                val isArLocal by vm.isArabic.collectAsState()
-                                V9FeedbackScreen(
-                                    viewModel = vm,
-                                    isArabic = isArLocal,
-                                    onBack = { navController.popBackStack() }
                                 )
                             }
                             composable("app_lock") {

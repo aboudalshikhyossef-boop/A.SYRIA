@@ -378,10 +378,14 @@ fun V9LiquidGlassBackdrop(
                 }
         ) {
             // Layer 1: GPU-blurred liquid glass blobs (matches `.blob { filter: blur(14px); opacity: .8 }`)
+            val isLightBlur = LocalAdaptiveConfig.current.glassBlurIntensity == "light"
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
-                    .blur(radius = 24.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
+                    .blur(
+                        radius = if (isLightBlur) 10.dp else 24.dp,
+                        edgeTreatment = BlurredEdgeTreatment.Unbounded
+                    )
             ) {
                 drawV9LiquidBlobs(
                     palette = palette,
@@ -432,21 +436,69 @@ fun V9GlassSurface(
     activeTintColor: Color? = null,
     backdropBlurRadius: Dp = 24.dp,
     contentAlignment: Alignment = Alignment.Center,
+    onClick: (() -> Unit)? = null,
+    clickEnabled: Boolean = true,
+    clickRole: Role = Role.Button,
+    pressScale: Float = 0.95f,
+    useBackdropBlur: Boolean = true,
     content: @Composable BoxScope.() -> Unit
 ) {
     val palette = LocalV9Palette.current
     val backdropState = LocalV9BackdropState.current
+    val adaptiveConfig = LocalAdaptiveConfig.current
     val density = LocalDensity.current
+    val isLightBlur = adaptiveConfig.glassBlurIntensity == "light" || !useBackdropBlur
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scaleFactor by animateFloatAsState(
+        targetValue = if (onClick != null && isPressed && clickEnabled) pressScale else 1f,
+        animationSpec = if (adaptiveConfig.animationsEnabled) {
+            spring(dampingRatio = 0.62f, stiffness = 520f)
+        } else {
+            tween(0)
+        },
+        label = "v9_glass_press_scale"
+    )
+    val pressGlowColor by animateColorAsState(
+        targetValue = if (onClick != null && isPressed && clickEnabled) {
+            palette.b.copy(alpha = 0.18f)
+        } else {
+            Color.Transparent
+        },
+        animationSpec = tween(if (adaptiveConfig.animationsEnabled) 120 else 0),
+        label = "v9_glass_press_glow"
+    )
 
     var positionInRoot by remember { mutableStateOf(Offset.Zero) }
     var touchPoint by remember { mutableStateOf<Offset?>(null) }
 
     Box(
         modifier = modifier
-            .onGloballyPositioned { coords ->
-                positionInRoot = coords.positionInRoot()
-            }
+            .scale(scaleFactor)
+            .then(
+                if (!isLightBlur) {
+                    Modifier.onGloballyPositioned { coords ->
+                        positionInRoot = coords.positionInRoot()
+                    }
+                } else {
+                    Modifier
+                }
+            )
             .clip(shape)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        enabled = clickEnabled,
+                        interactionSource = interactionSource,
+                        indication = null,
+                        role = clickRole,
+                        onClick = onClick
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
@@ -458,8 +510,8 @@ fun V9GlassSurface(
             },
         contentAlignment = contentAlignment
     ) {
-        // 1. Optical blurred backdrop sampling (reproduces CSS `backdrop-filter: blur(20px) saturate(170%)`)
-        if (backdropState != null && backdropState.sizePx.width > 0f) {
+        // 1. Optical blurred backdrop sampling (skipped in Light blur mode for mid-range smoothness)
+        if (!isLightBlur && backdropState != null && backdropState.sizePx.width > 0f) {
             val localOffset = positionInRoot - backdropState.originInRoot
             Canvas(
                 modifier = Modifier
@@ -485,12 +537,17 @@ fun V9GlassSurface(
             modifier = Modifier
                 .matchParentSize()
                 .drawBehind {
+                    if (isLightBlur) {
+                        // Crisp translucent tinted backing with zero per-card blur cost
+                        drawRect(color = palette.bg.copy(alpha = 0.56f))
+                    }
+
                     // Soft frosted surface veil for silky glass clarity
                     drawRect(
                         brush = Brush.linearGradient(
-                            0.0f to Color.White.copy(alpha = 0.13f),
+                            0.0f to Color.White.copy(alpha = if (isLightBlur) 0.11f else 0.13f),
                             0.46f to Color.White.copy(alpha = 0.025f),
-                            1.0f to Color.White.copy(alpha = 0.07f),
+                            1.0f to Color.White.copy(alpha = if (isLightBlur) 0.06f else 0.07f),
                             start = Offset.Zero,
                             end = Offset(size.width * 0.35f, size.height)
                         )
@@ -499,6 +556,21 @@ fun V9GlassSurface(
                     // Optional pressed/active tint (e.g., keypad button press `--a`)
                     if (activeTintColor != null && activeTintColor.alpha > 0f) {
                         drawRect(color = activeTintColor)
+                    }
+
+                    // Subtle inner press glow (never bleeds outside clipped shape)
+                    if (pressGlowColor.alpha > 0f) {
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    pressGlowColor,
+                                    Color.White.copy(alpha = pressGlowColor.alpha * 0.55f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(size.width / 2f, size.height / 2f),
+                                radius = size.maxDimension * 0.72f
+                            )
+                        )
                     }
 
                     // Bottom inner caustic glow (softened for calm eye comfort)
@@ -720,6 +792,7 @@ fun V9GlassButton(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(58.dp)
+                .clip(V9PillButtonShape)
                 .clickable(
                     enabled = enabled,
                     interactionSource = interactionSource,
@@ -765,17 +838,15 @@ fun V9HueOrbButton(
     V9GlassSurface(
         modifier = modifier
             .size(48.dp)
-            .semantics { contentDescription = contentDescriptionText }
-            .clickable(
-                role = Role.Button,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onToggle()
-                }
-            ),
+            .semantics { contentDescription = contentDescriptionText },
         shape = V9DropShape,
         borderWidth = 1.1.dp,
-        bottomGlowColor = nextPalette.b
+        bottomGlowColor = nextPalette.b,
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onToggle()
+        },
+        pressScale = 0.95f
     ) {
         V9GlassIcon(
             type = V9IconType.THEME,

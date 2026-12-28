@@ -35,6 +35,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -621,6 +622,7 @@ private fun V9KeypadKey(
         modifier = modifier
             .height(68.dp)
             .scale(scale)
+            .clip(V9KeypadShape)
             .testTag("v9_pin_key_$key")
             .semantics { contentDescription = label }
             .clickable(

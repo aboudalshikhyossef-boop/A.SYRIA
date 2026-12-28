@@ -3,6 +3,7 @@ package com.example.data.database
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -57,8 +58,18 @@ class VaultFileRepository(
             } else {
                 resolvedMime
             }
-            val input = resolver.openInputStream(uri)
-                ?: throw IOException("The selected file could not be opened.")
+            val input = try {
+                resolver.openInputStream(uri)
+            } catch (error: SecurityException) {
+                Log.e("A.SYRIA.Vault", "Permission denied opening picked stream: $uri", error)
+                throw SecurityException("Permission denied while reading the selected file.", error)
+            } catch (error: IOException) {
+                Log.e("A.SYRIA.Vault", "I/O error opening picked stream: $uri", error)
+                throw IOException("The selected file could not be read: ${error.localizedMessage ?: error.javaClass.simpleName}", error)
+            } ?: run {
+                Log.e("A.SYRIA.Vault", "ContentResolver returned null InputStream for: $uri")
+                throw IOException("The selected file could not be opened.")
+            }
             input.use { storeEncrypted(it, displayName, mimeType) }
         }
     }
