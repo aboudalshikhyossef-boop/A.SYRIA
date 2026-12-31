@@ -162,17 +162,19 @@ class RamadanCalendar(
             val rDate = ramadanStartDate(hijriYear)
             val window = confirmationDates(rDate)
             val attempts = if (profile.ramadanHijriYear == hijriYear) profile.ramadanPromptAttempts else 0
-            if (attempts >= HabitConfig.RAMADAN_CONFIRM_MAX_ATTEMPTS) {
-                return RamadanPromptType.AUTO_ADOPT_RAMADAN
-            }
             if (today in window) {
                 if (profile.ramadanHijriYear == hijriYear && profile.ramadanLastPromptEpochDay == todayEpoch) {
                     return RamadanPromptType.NONE
                 }
+                if (attempts >= HabitConfig.RAMADAN_CONFIRM_MAX_ATTEMPTS) {
+                    return RamadanPromptType.AUTO_ADOPT_RAMADAN
+                }
                 return RamadanPromptType.RAMADAN_CONFIRM
             }
-            // Past R without confirmation and not opted out -> auto-adopt calculated start if within Ramadan
-            if (today.isAfter(rDate) && hijriMonth(today) == 9) {
+            // Past R (or max attempts after window) without confirmation and not opted out
+            if (attempts >= HabitConfig.RAMADAN_CONFIRM_MAX_ATTEMPTS ||
+                (today.isAfter(rDate) && hijriMonth(today) == 9)
+            ) {
                 return RamadanPromptType.AUTO_ADOPT_RAMADAN
             }
             return RamadanPromptType.NONE
