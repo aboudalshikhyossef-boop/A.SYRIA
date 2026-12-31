@@ -1,5 +1,10 @@
 package com.example.ui.screens
-
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -80,6 +85,15 @@ fun V9SettingsScreen(
     }
     var apiKeyDraft by remember { mutableStateOf("") }
     var toastMsg by remember { mutableStateOf<String?>(null) }
+    val notifPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        toastMsg = if (granted) {
+            if (isArabic) "تم تفعيل إذن الإشعارات" else "Notification permission granted"
+        } else {
+            if (isArabic) "يمكنك تفعيل الإشعارات من إعدادات التطبيق" else "You can enable notifications in app settings"
+        }
+    }
     var showTechnicalAiDetails by remember { mutableStateOf(false) }
     var showPrivacyDisclosure by remember { mutableStateOf(false) }
     var lastScanEpochMs by remember(context) {
@@ -436,6 +450,44 @@ fun V9SettingsScreen(
                 },
                 modifier = Modifier.fillMaxWidth()
             )
+        }
+        item(key = "notification_permission_chips") {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                V9FilterChip(
+                    label = if (isArabic) "طلب إذن الإشعارات" else "Enable notifications",
+                    selected = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
+                    onClick = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            toastMsg = if (isArabic) "إذن الإشعارات مفعّل بالفعل" else "Notification permission is already enabled"
+                        }
+                    }
+                )
+                V9FilterChip(
+                    label = if (isArabic) "إعدادات الإشعارات" else "Notification settings",
+                    selected = false,
+                    onClick = {
+                        val notifIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        val fallbackIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                            data = Uri.fromParts("package", context.packageName, null)
+                        }
+                        runCatching {
+                            context.startActivity(notifIntent)
+                        }.onFailure {
+                            runCatching { context.startActivity(fallbackIntent) }
+                        }
+                    }
+                )
+            }
         }
         item(key = "prayer_count_note") {
             V9NoteCard(
