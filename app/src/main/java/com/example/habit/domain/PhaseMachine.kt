@@ -213,13 +213,13 @@ class PhaseMachine(
     }
 
     private fun countClosedDaysAfter(closedDays: List<BioDay>, enteredAtEpochMs: Long): Int {
-        return closedDays.count { it.endEpochMs >= enteredAtEpochMs }
+        return closedDays.count { it.endEpochMs > enteredAtEpochMs }
     }
 
     private fun computeDueQuitCheckIn(profile: HabitProfile): Int? {
         if (profile.phase != HabitPhase.QUIT) return null
         val quitDay = profile.quitDateEpochDay ?: return null
-        val today = Instant.now(clock).atOffset(ZoneOffset.UTC).toLocalDate().toEpochDay()
+        val today = Instant.now(clock).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
         val elapsedDays = (today - quitDay).toInt()
         if (elapsedDays < 1) return null
         val lastSent = profile.lastQuitCheckInDay ?: 0
