@@ -15,6 +15,8 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.time.ZoneId
+import java.util.TimeZone
 
 class PhaseMachineTest {
 
@@ -306,5 +308,45 @@ class PhaseMachineTest {
         // Long 80m interval -> max(10m, 20m) = 20m tolerance
         assertTrue(PhaseMachine.isSyncPredictionAccurate(pred - 20 * 60_000L, pred, 80 * 60_000L))
         assertFalse(PhaseMachine.isSyncPredictionAccurate(pred - 20 * 60_000L - 1L, pred, 80 * 60_000L))
+    }
+
+    @Test
+    fun countClosedDaysAfterUsesStrictGreaterThan() {
+        val enteredAt = baseMs + 5 * dayMs
+        val boundaryDay = closedDay(idSeed = 100L, startMs = enteredAt - 12 * hourMs, endMs = enteredAt)
+        val afterDay = closedDay(idSeed = 110L, startMs = enteredAt - 11 * hourMs, endMs = enteredAt + 1L)
+
+        val syncProfile = HabitProfile(
+            phase = HabitPhase.SYNC,
+            phaseEnteredAtEpochMs = enteredAt,
+            onboardingCompleted = true
+        )
+
+        val atBoundary = machine.evaluate(syncProfile, bioResult(listOf(boundaryDay)), emptyList())
+        assertEquals(HabitPhase.SYNC, atBoundary.updatedProfile.phase)
+
+        val strictlyAfter = machine.evaluate(syncProfile, bioResult(listOf(afterDay)), emptyList())
+        assertEquals(HabitPhase.PROBE, strictlyAfter.updatedProfile.phase)
+    }
+
+    @Test
+    fun computeDueQuitCheckInUsesLocalTimezone() {
+        val prevTz = TimeZone.getDefault()
+        try {
+            // 2026-01-01 23:30 UTC is already 2026-01-02 02:30 in UTC+3
+            TimeZone.setDefault(TimeZone.getTimeZone(ZoneId.of("UTC+03:00")))
+            val quitDate = LocalDate.of(2026, 1, 1) // day 1 check-in due on 2026-01-02
+            val nowUtc = LocalDate.of(2026, 1, 1).atTime(23, 30).toInstant(ZoneOffset.UTC)
+            val localMachine = PhaseMachine(Clock.fixed(nowUtc, ZoneOffset.UTC))
+            val profile = HabitProfile(
+                phase = HabitPhase.QUIT,
+                quitDateEpochDay = quitDate.toEpochDay(),
+                lastQuitCheckInDay = 0,
+                onboardingCompleted = true
+            )
+            assertEquals(1, localMachine.computeDueQuitCheckIn(profile))
+        } finally {
+            TimeZone.setDefault(prevTz)
+        }
     }
 }
