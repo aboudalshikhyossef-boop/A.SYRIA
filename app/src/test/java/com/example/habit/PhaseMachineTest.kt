@@ -344,7 +344,8 @@ class PhaseMachineTest {
                 lastQuitCheckInDay = 0,
                 onboardingCompleted = true
             )
-            assertEquals(1, localMachine.computeDueQuitCheckIn(profile))
+           val result = localMachine.evaluate(profile, bioResult(emptyList()), emptyList())
+           assertEquals(1, result.dueQuitCheckInDay)
         } finally {
             TimeZone.setDefault(prevTz)
         }
