@@ -364,17 +364,22 @@ class BioDayResolverTest {
             event(2, 2026, 1, 5, 14, 0),
             event(3, 2026, 1, 5, 18, 0),
             event(4, 2026, 1, 5, 22, 0),
-            event(5, 2026, 1, 6, 1, 0),  // 3h night sleep overlapping 23:30-07:30 by >= 2h
+            event(5, 2026, 1, 6, 1, 0),  // 3h confirmed night sleep
             event(6, 2026, 1, 6, 4, 0),
-            event(7, 2026, 1, 6, 12, 0),
-            event(8, 2026, 1, 6, 15, 0)  // 3h afternoon nap outside sleep window stays in same day
+            event(7, 2026, 1, 6, 6, 30), // 2.5h awake
+            event(8, 2026, 1, 6, 10, 0), // 3.5h awake (only 1h sleep overlap)
+            event(9, 2026, 1, 6, 13, 0)  // 3h afternoon nap outside sleep window stays in same day
         )
-        val result = resolver.resolve(events, profile)
+        val result = resolver.resolve(
+            events = events,
+            profile = profile,
+            gapAnswers = listOf(GapAnswer(prevEventId = 5L, nextEventId = 6L, slept = true))
+        )
         assertEquals(2, result.days.size)
         assertTrue(result.days[0].closed)
         assertFalse(result.days[0].incomplete)
         assertTrue(result.days[0].goodDay)
-        assertEquals(listOf(6L, 7L, 8L), result.days[1].events.map { it.id })
+        assertEquals(listOf(6L, 7L, 8L, 9L), result.days[1].events.map { it.id })
     }
 
     @Test
