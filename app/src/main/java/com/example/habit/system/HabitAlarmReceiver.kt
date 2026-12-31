@@ -50,7 +50,8 @@ class HabitAlarmReceiver : BroadcastReceiver() {
                     }
                     if (profile != null && profile.onboardingCompleted && !profile.paused && !profile.reducedNotifications) {
                         val blocked = repo.getActiveBlockedPeriod() != null
-                        val showWait = profile.phase == HabitPhase.PROBE || profile.phase == HabitPhase.ADAPT
+                        val isRamadan = profile.ramadanState == HabitRamadanState.RAMADAN
+                        val showWait = !isRamadan && (profile.phase == HabitPhase.PROBE || profile.phase == HabitPhase.ADAPT)
                         HabitNotifications.postQuietLogger(appContext, blocked, showWaitAction = showWait)
                     }
                     return@launch
@@ -141,6 +142,8 @@ class HabitAlarmReceiver : BroadcastReceiver() {
                         }
                     }
                 }
+            } catch (_: Throwable) {
+                /* avoid crashing process on background IO; never log PII */
             } finally {
                 pendingResult?.finish()
                 scope.cancel()
