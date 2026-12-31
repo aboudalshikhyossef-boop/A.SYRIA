@@ -163,7 +163,15 @@ class BioDayResolver(
                 continue
             }
 
-            if (gapMs < HabitConfig.MIN_SLEEP_GAP_MS) {
+            val answerForGap = answerMap[prev.id to curr.id]
+            val isExplicitShortSleep = answerForGap?.slept == true && gapMs >= 2 * 3600_000L
+            val shortWindowOverlapMs = if (gapMs in (150 * 60_000L) until HabitConfig.MIN_SLEEP_GAP_MS) {
+                computeSleepWindowOverlapMs(prev.atEpochMs, curr.atEpochMs, prev.zoneOffsetSec, profile)
+            } else {
+                0L
+            }
+            val isAnchorNightSleep = gapMs >= 150 * 60_000L && shortWindowOverlapMs >= 2 * 3600_000L
+            if (gapMs < HabitConfig.MIN_SLEEP_GAP_MS && !isExplicitShortSleep && !isAnchorNightSleep) {
                 current.events += curr
                 continue
             }
@@ -203,7 +211,9 @@ class BioDayResolver(
                 profile = profile
             )
             val answer = answerMap[prev.id to curr.id]
-            val confirmedSleep = overlapMs >= HabitConfig.MIN_WINDOW_OVERLAP_MS || answer?.slept == true
+            val confirmedSleep = overlapMs >= HabitConfig.MIN_WINDOW_OVERLAP_MS ||
+                answer?.slept == true ||
+                isAnchorNightSleep
 
             if (confirmedSleep) {
                 val ageMs = prev.atEpochMs - current.events.first().atEpochMs
@@ -273,8 +283,9 @@ class BioDayResolver(
                     )
                 }
                 else -> {
-                    // Short busy gap (< 6h): stay in same day without nagging user
+                    // Short busy gap (4h–6h): stay in same day without nagging user, exclude from pace medians
                     current.events += curr
+                    excludedIntervals += intervalKey
                 }
             }
         }
@@ -465,6 +476,7 @@ class BioDayResolver(
             val startMs = date.atTime(window.startMin / 60, window.startMin % 60)
                 .toInstant(offset)
                 .toEpochMilli()
+            if (window.endMin == window.startMin) return startMs to startMs
             val endDate = if (window.endMin > window.startMin) date else date.plusDays(1)
             val endMs = endDate.atTime(window.endMin / 60, window.endMin % 60)
                 .toInstant(offset)
