@@ -6,6 +6,7 @@ import com.example.habit.data.HabitProfile
 import com.example.habit.data.SmokeEvent
 import com.example.habit.domain.BioDayResolver
 import com.example.habit.domain.GapQuestionType
+import com.example.habit.domain.PaceEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -346,5 +347,56 @@ class BioDayResolverTest {
 
         val notGood = resolver.resolve(events, windowMidnightTo8, dayNotes = listOf(DayNote(1L, "3-5")))
         assertEquals(0, notGood.goodDaysCount)
+    }
+
+    @Test
+    fun t13_biphasicShortNightSleepClosesDayCleanly() {
+        val profile = HabitProfile(
+            sleepStartMin = 23 * 60 + 30,
+            sleepEndMin = 7 * 60 + 30,
+            offDaysBitmask = 0,
+            offDaySleepMode = HabitOffDaySleepMode.SAME,
+            onboardingCompleted = true
+        )
+        val resolver = fixedResolver(2026, 1, 6, 18)
+        val events = listOf(
+            event(1, 2026, 1, 5, 10, 0),
+            event(2, 2026, 1, 5, 14, 0),
+            event(3, 2026, 1, 5, 18, 0),
+            event(4, 2026, 1, 5, 22, 0),
+            event(5, 2026, 1, 6, 1, 0),  // 3h night sleep overlapping 23:30-07:30 by >= 2h
+            event(6, 2026, 1, 6, 4, 0),
+            event(7, 2026, 1, 6, 12, 0),
+            event(8, 2026, 1, 6, 15, 0)  // 3h afternoon nap outside sleep window stays in same day
+        )
+        val result = resolver.resolve(events, profile)
+        assertEquals(2, result.days.size)
+        assertTrue(result.days[0].closed)
+        assertFalse(result.days[0].incomplete)
+        assertTrue(result.days[0].goodDay)
+        assertEquals(listOf(6L, 7L, 8L), result.days[1].events.map { it.id })
+    }
+
+    @Test
+    fun t14_fiveHourDaytimeGapExcludedFromPaceMedian() {
+        val resolver = fixedResolver(2026, 1, 5, 20)
+        val events = listOf(
+            event(1, 2026, 1, 5, 8, 0),
+            event(2, 2026, 1, 5, 8, 30),
+            event(3, 2026, 1, 5, 13, 30), // 5h daytime forgotten-phone gap outside sleep window
+            event(4, 2026, 1, 5, 14, 0),
+            event(5, 2026, 1, 5, 14, 30)
+        )
+        val result = resolver.resolve(events, windowMidnightTo8)
+        assertEquals(1, result.days.size)
+        assertTrue((2L to 3L) in result.excludedIntervals)
+
+        val stats = PaceEngine.computePeriodStats(
+            days = result.days,
+            excludedIntervals = result.excludedIntervals,
+            sleepStartMin = windowMidnightTo8.sleepStartMin,
+            sleepEndMin = windowMidnightTo8.sleepEndMin
+        )
+        assertEquals(30 * 60_000L, stats.longestNaturalGapMs)
     }
 }
