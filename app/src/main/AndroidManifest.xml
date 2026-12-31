@@ -21,6 +21,11 @@
     <!-- Local Wi-Fi encryption check only (does not read SSID, BSSID, or location) -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
 
+    <!-- Android 13+ Vault media permissions -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+
     <!--
         Google Play Console Declaration (QUERY_ALL_PACKAGES):
         Core privacy/security feature ("فحص الخصوصية المحلي" / Local Privacy Check).
