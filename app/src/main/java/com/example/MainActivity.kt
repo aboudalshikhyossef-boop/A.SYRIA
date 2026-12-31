@@ -478,10 +478,10 @@ class MainActivity : FragmentActivity() {
                         }
                     }
 
-
+                    var isExternalVaultPickerActive by remember { mutableStateOf(false) }
                     DisposableEffect(appPinEnabled) {
                         val observer = LifecycleEventObserver { _, event ->
-                            if (event == Lifecycle.Event.ON_STOP && !isAuthInProgress) {
+                            if (event == Lifecycle.Event.ON_STOP && !isAuthInProgress && !isExternalVaultPickerActive) {
                                 vm.lockAppSession()
                             }
                         }
@@ -738,7 +738,11 @@ class MainActivity : FragmentActivity() {
                                             V9SecureVaultScreen(
                                                 viewModel = vm,
                                                 isArabic = isArLocal,
-                                                onClose = { vm.setVaultViewOpen(false) }
+                                                onClose = {
+                                                    isExternalVaultPickerActive = false
+                                                    vm.setVaultViewOpen(false)
+                                                },
+                                                onExternalPickerActiveChange = { active -> isExternalVaultPickerActive = active }
                                             )
                                         } else if (activeTab != "home") {
                                             when (activeTab) {
