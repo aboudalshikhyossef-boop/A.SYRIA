@@ -175,8 +175,12 @@ class HabitActionReceiver : BroadcastReceiver() {
                     }
 
                     HabitNotifications.ACTION_REFUSE_WAIT -> {
-                        repo.refuseActiveOffer()
-                        HabitAlarmScheduler.cancelNoSmokeResolution(appContext)
+                        val offerId = intent.getLongExtra(HabitNotifications.EXTRA_OFFER_ID, 0L)
+                        val activeOffer = repo.getActiveDelayOffer()
+                        if (offerId == 0L || activeOffer?.id == offerId) {
+                            repo.refuseActiveOffer()
+                            HabitAlarmScheduler.cancelNoSmokeResolution(appContext)
+                        }
                         val blocked = repo.getActiveBlockedPeriod() != null
                         HabitNotifications.postQuietLogger(appContext, blocked, showWaitAction = showWaitAction)
                     }
@@ -222,7 +226,7 @@ class HabitActionReceiver : BroadcastReceiver() {
 
                     HabitNotifications.ACTION_LOG_BACKDATE -> {
                         val minutes = intent.getIntExtra(HabitNotifications.EXTRA_BACKDATE_MIN, 0)
-                        if (minutes > 0) {
+                        if (minutes in 1..240) {
                             val nowMs = System.currentTimeMillis()
                             val result = repo.logSmoke(
                                 source = HabitSource.NOTIFICATION,
@@ -254,7 +258,7 @@ class HabitActionReceiver : BroadcastReceiver() {
                     HabitNotifications.ACTION_UNDO -> {
                         val eventId = intent.getLongExtra(HabitNotifications.EXTRA_EVENT_ID, 0L)
                         val loggedWallMs = intent.getLongExtra(HabitNotifications.EXTRA_LOGGED_WALL_MS, 0L)
-                        if (eventId > 0L) {
+                        if (eventId > 0L && loggedWallMs > 0L) {
                             repo.undoLog(eventId = eventId, loggedAtWallMs = loggedWallMs)
                         }
                         val blocked = repo.getActiveBlockedPeriod() != null
@@ -278,14 +282,14 @@ class HabitActionReceiver : BroadcastReceiver() {
 
                     HabitNotifications.ACTION_EVENING_ANSWER -> {
                         val bucket = intent.getStringExtra(HabitNotifications.EXTRA_MISSED_BUCKET)
-                        if (!bucket.isNullOrBlank()) {
+                        if (bucket != null && bucket in setOf("0", "1-2", "3-5", "6+")) {
                             repo.saveEveningMissedBucket(bucket)
                             HabitNotifications.pulseShortHaptic(appContext)
                         }
                         HabitNotifications.cancelEveningCheckIn(appContext)
                     }
                 }
-            } finally {
+            } catch (_: Throwable) { /* avoid crashing process on background IO; never log PII */ } finally {
                 pendingResult?.finish()
                 scope.cancel()
             }
@@ -299,7 +303,8 @@ class HabitActionReceiver : BroadcastReceiver() {
                     val profile = repo.getProfile()
                     if (profile != null && profile.onboardingCompleted && !profile.paused && !profile.reducedNotifications) {
                         val blocked = repo.getActiveBlockedPeriod() != null
-                        val showWait = profile.phase == HabitPhase.PROBE || profile.phase == HabitPhase.ADAPT
+                      val isRamadan = profile.ramadanState == HabitRamadanState.RAMADAN
+                        val showWait = !isRamadan && (profile.phase == HabitPhase.PROBE || profile.phase == HabitPhase.ADAPT)
                         HabitNotifications.postQuietLogger(appContext, blocked, showWaitAction = showWait)
                     }
                 }
