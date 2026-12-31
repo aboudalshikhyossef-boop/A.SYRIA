@@ -938,11 +938,23 @@ class HabitViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun requestQuickSettingsTile(isArabic: Boolean) {
-        LogTileService.requestAddTile(appContext)
-        showToast(
-            if (isArabic) "اختر إضافة زر سجّل سيجارة إلى الشريط السريع"
-            else "Approve adding the Quick Settings tile"
-        )
+        LogTileService.requestAddTile(appContext) { resultCode ->
+            val msg = when (resultCode) {
+                android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ->
+                    if (isArabic) "تمت إضافة زر سجّل سيجارة إلى الشريط السريع"
+                    else "Quick Settings tile added"
+                android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED ->
+                    if (isArabic) "الزر مضاف بالفعل في الشريط السريع"
+                    else "Quick Settings tile is already added"
+                android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED ->
+                    if (isArabic) "لم يُضف الزر — اسحبه يدوياً من تحرير الشريط السريع"
+                    else "Not added — drag it manually from Quick Settings edit"
+                else ->
+                    if (isArabic) "تعذّر الطلب — اسحب الزر يدوياً من تحرير الشريط السريع"
+                    else "Request unavailable — add the tile manually from Quick Settings"
+            }
+            showToast(msg)
+        }
     }
 
     fun deleteAllData(isArabic: Boolean) {
