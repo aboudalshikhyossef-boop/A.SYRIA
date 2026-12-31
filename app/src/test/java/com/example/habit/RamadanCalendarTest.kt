@@ -296,4 +296,51 @@ class RamadanCalendarTest {
         assertFalse(postMid.updatedProfile.ramadanMidEntry)
         assertNotNull(postMid.postMedianCount)
     }
+
+    @Test
+    fun postRamadanAdoptionPreservesLowerBaselineMedian() {
+        val cal = RamadanCalendar(clockAt(LocalDate.of(2027, 3, 15), 12, 0))
+        val baseMs = 1_800_000_000_000L
+        val profile = HabitProfile(
+            onboardingCompleted = true,
+            phase = HabitPhase.ADAPT,
+            ramadanState = HabitRamadanState.POST_RAMADAN,
+            preRamadanPhase = HabitPhase.ADAPT,
+            preRamadanBaselineMedian = 12
+        )
+        val lowerDays = listOf(
+            closedDay(1, baseMs, 8),
+            closedDay(20, baseMs + 86_400_000L, 9),
+            closedDay(40, baseMs + 2 * 86_400_000L, 10)
+        )
+        val adopted = cal.evaluatePostRamadanCompletion(profile, lowerDays)
+        assertTrue(adopted.ready)
+        assertEquals(true, adopted.adoptedNewBaseline)
+        assertEquals(9, adopted.postMedianCount)
+        assertEquals(adopted.postMedianCount, adopted.updatedProfile.preRamadanBaselineMedian)
+    }
+
+    @Test
+    fun ramadanThirdPromptShownBeforeAutoAdopt() {
+        val baseCal = RamadanCalendar(clockAt(LocalDate.of(2027, 2, 1)))
+        val rDate = baseCal.ramadanStartDate(1448)
+        val rPlus1 = rDate.plusDays(1)
+        val rMinus1 = rDate.minusDays(1)
+
+        var profile = HabitProfile(
+            onboardingCompleted = true,
+            phase = HabitPhase.ADAPT,
+            ramadanPromptAttempts = 2,
+            ramadanLastPromptEpochDay = rMinus1.toEpochDay()
+        )
+
+        val calR = RamadanCalendar(clockAt(rDate, 21, 0))
+        assertEquals(RamadanPromptType.RAMADAN_CONFIRM, calR.evaluatePrompt(profile, rDate, 21, 0))
+
+        profile = calR.recordRamadanPromptShown(profile, rDate)
+        assertEquals(RamadanPromptType.NONE, calR.evaluatePrompt(profile, rDate, 22, 0))
+
+        val calRPlus1 = RamadanCalendar(clockAt(rPlus1, 21, 0))
+        assertEquals(RamadanPromptType.AUTO_ADOPT_RAMADAN, calRPlus1.evaluatePrompt(profile, rPlus1, 21, 0))
+    }
 }
