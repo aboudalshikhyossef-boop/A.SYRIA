@@ -339,6 +339,7 @@ fun V9HomeScreen(
             "posture" -> onOpenRoute("posture")
             "glossary" -> onOpenRoute("glossary")
             "about" -> onOpenRoute("about")
+            "habit" -> onOpenRoute("habit")
             "network_info" -> {
                 val msg = if (isArabic) {
                     "$connectionType · $ipAddress · البطارية $batteryPct%"
@@ -397,6 +398,11 @@ fun V9HomeScreen(
                     "home_verse", "library", V9IconType.BOOK,
                     if (isArabic) "آية وتأمل" else "Verse & Reflection",
                     "$versePreview (${ambientInsight.verseReference})"
+                ),
+                V9HomeRowItem(
+                    "home_habit", "habit", V9IconType.CLOCK,
+                    if (isArabic) "إيقاعي" else "My Rhythm",
+                    if (isArabic) "نظّم إيقاع عاداتك" else "Organize your habit rhythm"
                 )
             )
             1 -> listOf(

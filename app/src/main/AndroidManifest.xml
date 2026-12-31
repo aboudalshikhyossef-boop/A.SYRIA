@@ -91,6 +91,36 @@
             </intent-filter>
         </receiver>
 
+        <service
+            android:name="com.example.habit.system.LogTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_habit_rhythm"
+            android:label="سجّل سيجارة"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="false" />
+        </service>
+
+        <receiver
+            android:name="com.example.habit.system.HabitAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.example.habit.action.EVENING_CHECKIN" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name="com.example.habit.system.HabitActionReceiver"
+            android:exported="false" />
+
     </application>
 
 </manifest>

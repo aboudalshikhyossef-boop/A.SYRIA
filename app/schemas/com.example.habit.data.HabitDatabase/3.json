@@ -1,0 +1,475 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 3,
+    "identityHash": "139ac560ed80477571650bf741bf1e2f",
+    "entities": [
+      {
+        "tableName": "smoke_events",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `atEpochMs` INTEGER NOT NULL, `zoneOffsetSec` INTEGER NOT NULL, `source` TEXT NOT NULL, `estimated` INTEGER NOT NULL, `mode` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "atEpochMs",
+            "columnName": "atEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "zoneOffsetSec",
+            "columnName": "zoneOffsetSec",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "estimated",
+            "columnName": "estimated",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mode",
+            "columnName": "mode",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_smoke_events_atEpochMs",
+            "unique": false,
+            "columnNames": [
+              "atEpochMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_smoke_events_atEpochMs` ON `${TABLE_NAME}` (`atEpochMs`)"
+          }
+        ]
+      },
+      {
+        "tableName": "gap_answers",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`prevEventId` INTEGER NOT NULL, `nextEventId` INTEGER NOT NULL, `slept` INTEGER NOT NULL, PRIMARY KEY(`prevEventId`, `nextEventId`))",
+        "fields": [
+          {
+            "fieldPath": "prevEventId",
+            "columnName": "prevEventId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nextEventId",
+            "columnName": "nextEventId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slept",
+            "columnName": "slept",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "prevEventId",
+            "nextEventId"
+          ]
+        }
+      },
+      {
+        "tableName": "blocked_periods",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `startEpochMs` INTEGER NOT NULL, `endEpochMs` INTEGER)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startEpochMs",
+            "columnName": "startEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endEpochMs",
+            "columnName": "endEpochMs",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "day_notes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`firstEventId` INTEGER NOT NULL, `missedBucket` TEXT NOT NULL, `ttfcBucket` TEXT, PRIMARY KEY(`firstEventId`))",
+        "fields": [
+          {
+            "fieldPath": "firstEventId",
+            "columnName": "firstEventId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "missedBucket",
+            "columnName": "missedBucket",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ttfcBucket",
+            "columnName": "ttfcBucket",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "firstEventId"
+          ]
+        }
+      },
+      {
+        "tableName": "delay_offers",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `urgeAtEpochMs` INTEGER NOT NULL, `delayMin` INTEGER NOT NULL, `period` TEXT NOT NULL, `phase` TEXT NOT NULL, `outcome` TEXT, `resolvedAtEpochMs` INTEGER)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "urgeAtEpochMs",
+            "columnName": "urgeAtEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "delayMin",
+            "columnName": "delayMin",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "period",
+            "columnName": "period",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "phase",
+            "columnName": "phase",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "outcome",
+            "columnName": "outcome",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "resolvedAtEpochMs",
+            "columnName": "resolvedAtEpochMs",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "habit_profile",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `sleepStartMin` INTEGER NOT NULL, `sleepEndMin` INTEGER NOT NULL, `scheduleType` TEXT NOT NULL, `offDaysBitmask` INTEGER NOT NULL, `offDaySleepMode` TEXT NOT NULL, `offDaySleepStartMin` INTEGER, `offDaySleepEndMin` INTEGER, `paceStyle` TEXT NOT NULL, `waitTolerance` TEXT, `calmPeriod` TEXT, `copingChoices` TEXT, `reason` TEXT, `phase` TEXT NOT NULL, `ramadanState` TEXT NOT NULL, `manualCityKey` TEXT, `manualLat` REAL, `manualLon` REAL, `paused` INTEGER NOT NULL, `reducedNotifications` INTEGER NOT NULL, `onboardingCompleted` INTEGER NOT NULL, `activePeriods` TEXT, `delayMinByPeriod` TEXT, `phaseEnteredAtEpochMs` INTEGER, `lowConfidence` INTEGER NOT NULL, `quitDateEpochDay` INTEGER, `lastAdjustedClosedDayStartMs` INTEGER, `lastExpandedClosedDayCount` INTEGER NOT NULL, `lastPredictedUrgeEpochMs` INTEGER, `lastSyncIntervalMs` INTEGER, `day7PromptSent` INTEGER NOT NULL, `lastQuitCheckInDay` INTEGER, `lastSlipTrigger` TEXT, `ramadanStartEpochDay` INTEGER, `ramadanConfirmedAuto` INTEGER NOT NULL, `ramadanPromptAttempts` INTEGER NOT NULL, `ramadanLastPromptEpochDay` INTEGER, `eidPromptAttempts` INTEGER NOT NULL, `eidLastPromptEpochDay` INTEGER, `ramadanMaghribConfirmed` INTEGER NOT NULL, `preRamadanPhase` TEXT, `preRamadanBaselineMedian` INTEGER, `preRamadanDelayMinByPeriod` TEXT, `postRamadanStartEpochDay` INTEGER, `ramadanMidEntry` INTEGER NOT NULL, `ramadanHijriYear` INTEGER, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sleepStartMin",
+            "columnName": "sleepStartMin",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sleepEndMin",
+            "columnName": "sleepEndMin",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "scheduleType",
+            "columnName": "scheduleType",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "offDaysBitmask",
+            "columnName": "offDaysBitmask",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "offDaySleepMode",
+            "columnName": "offDaySleepMode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "offDaySleepStartMin",
+            "columnName": "offDaySleepStartMin",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "offDaySleepEndMin",
+            "columnName": "offDaySleepEndMin",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "paceStyle",
+            "columnName": "paceStyle",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "waitTolerance",
+            "columnName": "waitTolerance",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "calmPeriod",
+            "columnName": "calmPeriod",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "copingChoices",
+            "columnName": "copingChoices",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "reason",
+            "columnName": "reason",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "phase",
+            "columnName": "phase",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ramadanState",
+            "columnName": "ramadanState",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "manualCityKey",
+            "columnName": "manualCityKey",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "manualLat",
+            "columnName": "manualLat",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "manualLon",
+            "columnName": "manualLon",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "paused",
+            "columnName": "paused",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reducedNotifications",
+            "columnName": "reducedNotifications",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "onboardingCompleted",
+            "columnName": "onboardingCompleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "activePeriods",
+            "columnName": "activePeriods",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "delayMinByPeriod",
+            "columnName": "delayMinByPeriod",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "phaseEnteredAtEpochMs",
+            "columnName": "phaseEnteredAtEpochMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lowConfidence",
+            "columnName": "lowConfidence",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "quitDateEpochDay",
+            "columnName": "quitDateEpochDay",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lastAdjustedClosedDayStartMs",
+            "columnName": "lastAdjustedClosedDayStartMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lastExpandedClosedDayCount",
+            "columnName": "lastExpandedClosedDayCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastPredictedUrgeEpochMs",
+            "columnName": "lastPredictedUrgeEpochMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lastSyncIntervalMs",
+            "columnName": "lastSyncIntervalMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "day7PromptSent",
+            "columnName": "day7PromptSent",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastQuitCheckInDay",
+            "columnName": "lastQuitCheckInDay",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lastSlipTrigger",
+            "columnName": "lastSlipTrigger",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "ramadanStartEpochDay",
+            "columnName": "ramadanStartEpochDay",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "ramadanConfirmedAuto",
+            "columnName": "ramadanConfirmedAuto",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ramadanPromptAttempts",
+            "columnName": "ramadanPromptAttempts",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ramadanLastPromptEpochDay",
+            "columnName": "ramadanLastPromptEpochDay",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "eidPromptAttempts",
+            "columnName": "eidPromptAttempts",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "eidLastPromptEpochDay",
+            "columnName": "eidLastPromptEpochDay",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "ramadanMaghribConfirmed",
+            "columnName": "ramadanMaghribConfirmed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "preRamadanPhase",
+            "columnName": "preRamadanPhase",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "preRamadanBaselineMedian",
+            "columnName": "preRamadanBaselineMedian",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "preRamadanDelayMinByPeriod",
+            "columnName": "preRamadanDelayMinByPeriod",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "postRamadanStartEpochDay",
+            "columnName": "postRamadanStartEpochDay",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "ramadanMidEntry",
+            "columnName": "ramadanMidEntry",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ramadanHijriYear",
+            "columnName": "ramadanHijriYear",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '139ac560ed80477571650bf741bf1e2f')"
+    ]
+  }
+}

@@ -58,6 +58,8 @@ import com.example.ui.screens.V9SecureVaultScreen
 import com.example.ui.screens.V9SecurityPostureScreen
 import com.example.ui.screens.V9SettingsScreen
 import com.example.ui.screens.V9StartupScreen
+import com.example.habit.system.HabitNotifications
+import com.example.habit.ui.HabitScreen
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.viewmodel.DashboardViewModel
 import com.example.ui.viewmodel.GeminiChatViewModel
@@ -74,6 +76,8 @@ class MainActivity : FragmentActivity() {
     private var hasScheduledBackgroundWork = false
     private var showingHtmlStartup = true
     private val pendingSharedText = mutableStateOf<String?>(null)
+    private val pendingHabitOpen = mutableStateOf(false)
+    private val pendingHabitEveningCheck = mutableStateOf(false)
 
     companion object {
         @Volatile
@@ -87,12 +91,23 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    private fun extractHabitExtras(intent: Intent?) {
+        if (intent?.getBooleanExtra(HabitNotifications.EXTRA_OPEN_HABIT_TAB, false) == true) {
+            pendingHabitOpen.value = true
+            pendingHabitEveningCheck.value = intent.getBooleanExtra(
+                HabitNotifications.EXTRA_OPEN_EVENING_CHECK,
+                false
+            )
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         extractSharedText(intent)?.let { shared ->
             pendingSharedText.value = shared
         }
+        extractHabitExtras(intent)
     }
 
     /** Keep both status and navigation bars visible with edge-to-edge transparency. */
@@ -285,6 +300,7 @@ class MainActivity : FragmentActivity() {
         extractSharedText(intent)?.let { shared ->
             pendingSharedText.value = shared
         }
+        extractHabitExtras(intent)
 
         android.util.Log.i("A.SYRIA.Startup", "MainActivity.onCreate started on API ${Build.VERSION.SDK_INT}")
 
@@ -491,7 +507,8 @@ class MainActivity : FragmentActivity() {
                             currentRoute == "checklist" ||
                             currentRoute == "posture" ||
                             currentRoute == "link_scanner" ||
-                            currentRoute == "app_lock"
+                            currentRoute == "app_lock" ||
+                            currentRoute == "habit"
                         if (showingHtmlStartup != isHtmlStartup) {
                             showingHtmlStartup = isHtmlStartup
                             applySystemBarAppearance()
@@ -633,6 +650,14 @@ class MainActivity : FragmentActivity() {
                                 }
 
                                 if (!appPinEnabled || appPinUnlocked) {
+                                    val openHabitFromNotif = pendingHabitOpen.value
+                                    LaunchedEffect(openHabitFromNotif) {
+                                        if (openHabitFromNotif) {
+                                            pendingHabitOpen.value = false
+                                            vm.setVaultViewOpen(false)
+                                            navController.navigate("habit") { launchSingleTop = true }
+                                        }
+                                    }
                                     val incomingShared = pendingSharedText.value
                                     LaunchedEffect(incomingShared) {
                                         if (!incomingShared.isNullOrBlank()) {
@@ -842,6 +867,14 @@ class MainActivity : FragmentActivity() {
                             composable("app_lock") {
                                 AppPinSettingsScreen(
                                     viewModel = vm,
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+                            composable("habit") {
+                                HabitScreen(
+                                    isArabic = isAr,
+                                    openEveningCheckIn = pendingHabitEveningCheck.value,
+                                    onConsumeEveningCheckIn = { pendingHabitEveningCheck.value = false },
                                     onBack = { navController.popBackStack() }
                                 )
                             }
