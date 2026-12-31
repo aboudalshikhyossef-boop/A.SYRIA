@@ -391,12 +391,7 @@ class BioDayResolverTest {
         assertEquals(1, result.days.size)
         assertTrue((2L to 3L) in result.excludedIntervals)
 
-        val stats = PaceEngine.computePeriodStats(
-            days = result.days,
-            excludedIntervals = result.excludedIntervals,
-            sleepStartMin = windowMidnightTo8.sleepStartMin,
-            sleepEndMin = windowMidnightTo8.sleepEndMin
-        )
+       val stats = PaceEngine.compute(result)
         assertEquals(30 * 60_000L, stats.longestNaturalGapMs)
     }
 }
