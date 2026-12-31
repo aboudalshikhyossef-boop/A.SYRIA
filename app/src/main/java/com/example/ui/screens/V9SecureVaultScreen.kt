@@ -123,7 +123,8 @@ private sealed class V9VaultPreviewState {
 fun V9SecureVaultScreen(
     viewModel: DashboardViewModel,
     isArabic: Boolean,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    onExternalPickerActiveChange: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
@@ -172,6 +173,13 @@ fun V9SecureVaultScreen(
     // Idle auto-lock timer (paused while external system picker/export is active)
     var lastInteractionMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var isExternalLauncherActive by remember { mutableStateOf(false) }
+    fun setExternalLauncherActive(active: Boolean) {
+        isExternalLauncherActive = active
+        onExternalPickerActiveChange(active)
+    }
+    DisposableEffect(Unit) {
+        onDispose { onExternalPickerActiveChange(false) }
+    }
     LaunchedEffect(lastInteractionMs, isExternalLauncherActive) {
         if (!isExternalLauncherActive) {
             delay(VAULT_IDLE_TIMEOUT_MS)
@@ -255,7 +263,7 @@ fun V9SecureVaultScreen(
     var pendingGetContentForBackup by remember { mutableStateOf(false) }
 
     val handleBackupUriPicked: (Uri?) -> Unit = { uri ->
-        isExternalLauncherActive = false
+        setExternalLauncherActive(false)
         pendingGetContentForBackup = false
         lastInteractionMs = System.currentTimeMillis()
         if (uri != null) {
@@ -276,7 +284,7 @@ fun V9SecureVaultScreen(
     )
 
     val picked: (Uri?) -> Unit = { uri ->
-        isExternalLauncherActive = false
+        setExternalLauncherActive(false)
         lastInteractionMs = System.currentTimeMillis()
         if (uri != null) {
             pendingUri = uri
@@ -305,12 +313,12 @@ fun V9SecureVaultScreen(
     }
 
     fun launchPickerSafely(action: () -> Unit) {
-        isExternalLauncherActive = true
+        setExternalLauncherActive(true)
         lastInteractionMs = System.currentTimeMillis()
         try {
             action()
         } catch (error: ActivityNotFoundException) {
-            isExternalLauncherActive = false
+            setExternalLauncherActive(false)
             pendingGetContentForBackup = false
             Log.e(VAULT_LOG_TAG, "No activity found to handle vault picker intent", error)
             val reason = describeLauncherError(error)
@@ -320,7 +328,7 @@ fun V9SecureVaultScreen(
                 "Could not open the system picker ($reason)."
             }
         } catch (error: SecurityException) {
-            isExternalLauncherActive = false
+            setExternalLauncherActive(false)
             pendingGetContentForBackup = false
             Log.e(VAULT_LOG_TAG, "SecurityException while launching vault picker", error)
             val reason = describeLauncherError(error)
@@ -330,7 +338,7 @@ fun V9SecureVaultScreen(
                 "Permission denied while opening the picker ($reason)."
             }
         } catch (error: Exception) {
-            isExternalLauncherActive = false
+            setExternalLauncherActive(false)
             pendingGetContentForBackup = false
             Log.e(VAULT_LOG_TAG, "Unexpected error while launching vault picker", error)
             val reason = describeLauncherError(error)
@@ -343,7 +351,7 @@ fun V9SecureVaultScreen(
     }
 
     fun launchPickerChain(label: String, vararg attempts: () -> Unit) {
-        isExternalLauncherActive = true
+        setExternalLauncherActive(true)
         lastInteractionMs = System.currentTimeMillis()
         var lastError: Throwable? = null
         for ((index, attempt) in attempts.withIndex()) {
@@ -361,7 +369,7 @@ fun V9SecureVaultScreen(
                 Log.w(VAULT_LOG_TAG, "$label attempt ${index + 1} failed (${error.javaClass.simpleName}), trying fallback", error)
             }
         }
-        isExternalLauncherActive = false
+        setExternalLauncherActive(false)
         pendingGetContentForBackup = false
         val reason = lastError?.let(::describeLauncherError) ?: "No compatible picker app"
         Log.e(VAULT_LOG_TAG, "$label: all picker attempts failed ($reason)", lastError)
@@ -377,7 +385,7 @@ fun V9SecureVaultScreen(
             val mediaUri = if (uri.authority == "media") uri else runCatching { MediaStore.getMediaUri(context, uri) }.getOrNull()
             if (mediaUri != null && mediaUri.authority == "media") {
                 val request = MediaStore.createDeleteRequest(context.contentResolver, listOf(mediaUri))
-                isExternalLauncherActive = true
+                setExternalLauncherActive(true)
                 statusMessage = if (isArabic) "بانتظار تأكيدك لحذف الملف الأصلي..." else "Waiting for your confirmation to delete the original..."
                 deleteRequestLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
             } else if (DocumentsContract.isDocumentUri(context, uri)) {
@@ -391,7 +399,7 @@ fun V9SecureVaultScreen(
                 statusMessage = if (isArabic) "حُفظت نسختك المشفّرة، ويمكنك حذف النسخة الأصلية يدوياً." else "Encrypted copy saved; you can remove the original manually."
             }
         } catch (_: Exception) {
-            isExternalLauncherActive = false
+            setExternalLauncherActive(false)
             statusMessage = if (isArabic) "حُفظ الملف بأمان، لكن تعذّر حذف النسخة الأصلية." else "Saved safely, but the original could not be deleted."
         }
     }
@@ -735,7 +743,6 @@ fun V9SecureVaultScreen(
                             title = if (isArabic) "اختيار صورة" else "Choose image",
                             subtitle = if (isArabic) "منتقي صور Android الآمن دون صلاحيات تخزين شاملة" else "Zero-permission Android Photo Picker",
                             onClick = {
-                                subView = V9VaultSubView.MAIN
                                 pendingGetContentForBackup = false
                                 launchPickerChain(
                                     "image_picker",
@@ -756,7 +763,6 @@ fun V9SecureVaultScreen(
                             title = if (isArabic) "اختيار PDF أو مستند نصي" else "Choose PDF or text document",
                             subtitle = if (isArabic) "تشفير ومعاينة ملفات PDF والنصوص داخل التطبيق" else "Encrypt and preview PDFs or notes in-app",
                             onClick = {
-                                subView = V9VaultSubView.MAIN
                                 pendingGetContentForBackup = false
                                 launchPickerChain(
                                     "pdf_doc_picker",
@@ -773,7 +779,6 @@ fun V9SecureVaultScreen(
                             title = if (isArabic) "اختيار أي ملف" else "Choose any file",
                             subtitle = if (isArabic) "تشفير أي ملف عبر مدير ملفات Android" else "Encrypt any file via Android file picker",
                             onClick = {
-                                subView = V9VaultSubView.MAIN
                                 pendingGetContentForBackup = false
                                 launchPickerChain(
                                     "any_file_picker",
